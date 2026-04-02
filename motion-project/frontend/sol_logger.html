@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>Signal Logger</title>
+<style>
+:root{--bg:#07090f;--panel:#0b0e17;--border:#13192a;--text:#d8e8f5;
+  --dim:rgba(216,232,245,0.35);--muted:rgba(216,232,245,0.15);
+  --blue:#38a5f8;--green:#00d4aa;--red:#f0506e;--gold:#f5c542;--purple:#a78bfa;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:20px;}
+h1{font-size:15px;letter-spacing:0.1em;color:var(--blue);margin-bottom:4px;}
+.sub{font-size:10px;color:var(--dim);margin-bottom:16px;letter-spacing:0.06em;}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.ctrl-label{font-size:9px;color:var(--dim);letter-spacing:0.08em;white-space:nowrap;}
+input[type=range]{-webkit-appearance:none;appearance:none;width:80px;height:2px;
+  background:var(--border);border-radius:1px;cursor:pointer;outline:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;
+  border-radius:50%;background:var(--blue);cursor:pointer;}
+.val-label{font-size:10px;font-weight:700;color:var(--blue);min-width:32px;}
+button{padding:5px 14px;border-radius:4px;font-size:10px;font-family:Arial,sans-serif;
+  cursor:pointer;border:1px solid var(--border);background:rgba(56,165,248,0.12);
+  color:var(--blue);letter-spacing:0.06em;transition:all 0.15s;}
+button:hover{background:rgba(56,165,248,0.22);}
+.btn-export{background:rgba(0,212,170,0.1);color:var(--green);border-color:rgba(0,212,170,0.3);}
+.btn-group{display:flex;gap:5px;flex-wrap:wrap;}
+.seg-btn{padding:4px 12px;border-radius:3px;font-size:10px;font-weight:700;
+  letter-spacing:0.07em;cursor:pointer;border:1px solid var(--border);
+  background:var(--panel);color:var(--dim);font-family:Arial;transition:all 0.15s;}
+.seg-btn:hover{color:var(--text);border-color:rgba(56,165,248,0.4);}
+.seg-btn.active{background:rgba(56,165,248,0.15);color:var(--blue);border-color:rgba(56,165,248,0.5);}
+.seg-btn.active-gold{background:rgba(245,197,66,0.15);color:var(--gold);border-color:rgba(245,197,66,0.5);}
+.divider{width:1px;height:20px;background:var(--border);flex-shrink:0;}
+
+/* Universal filter banner */
+.uf-banner{display:none;background:rgba(245,197,66,0.07);border:1px solid rgba(245,197,66,0.3);
+  border-radius:6px;padding:10px 16px;margin-bottom:14px;font-size:10px;color:var(--gold);
+  letter-spacing:0.06em;}
+.uf-banner b{color:var(--text);}
+
+/* Stats */
+.stats{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+.stat-box{background:var(--panel);border:1px solid var(--border);border-radius:4px;
+  padding:8px 14px;min-width:85px;}
+.stat-val{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;}
+.stat-lbl{font-size:8px;color:var(--dim);letter-spacing:0.1em;margin-top:2px;}
+
+/* Multi-pair summary table (universal mode) */
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:10px;margin-bottom:18px;}
+.pair-card{background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:12px 16px;}
+.pair-card-name{font-size:11px;font-weight:700;letter-spacing:0.08em;margin-bottom:8px;}
+.pair-card-stat{display:flex;justify-content:space-between;font-size:10px;
+  padding:2px 0;border-bottom:1px solid rgba(19,25,42,0.5);}
+.pair-card-stat:last-child{border-bottom:none;}
+.pair-card-stat .k{color:var(--dim);}
+.pair-card-stat .v{font-weight:700;}
+
+/* Table */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:10px;}
+thead th{padding:7px 10px;text-align:left;font-size:8px;letter-spacing:0.1em;
+  color:var(--dim);border-bottom:1px solid var(--border);white-space:nowrap;
+  position:sticky;top:0;background:var(--panel);z-index:10;}
+thead th.filterable{cursor:pointer;user-select:none;transition:color 0.15s;}
+thead th.filterable:hover{color:var(--blue);}
+thead th.active-filter{color:var(--gold);}
+tbody tr{border-bottom:1px solid rgba(19,25,42,0.6);}
+tbody tr:hover{background:rgba(56,165,248,0.04);}
+tbody td{padding:6px 10px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.tag{display:inline-block;padding:2px 6px;border-radius:3px;font-size:8px;
+  font-weight:700;letter-spacing:0.08em;}
+.tag-small{background:rgba(0,212,170,0.15);color:var(--green);border:1px solid rgba(0,212,170,0.3);}
+.tag-medium{background:rgba(56,165,248,0.12);color:var(--blue);border:1px solid rgba(56,165,248,0.3);}
+.tag-large{background:rgba(240,80,110,0.12);color:var(--red);border:1px solid rgba(240,80,110,0.3);}
+.tag-bull{background:rgba(0,212,170,0.1);color:var(--green);border:1px solid rgba(0,212,170,0.25);}
+.tag-bear{background:rgba(240,80,110,0.1);color:var(--red);border:1px solid rgba(240,80,110,0.25);}
+.tag-win{background:rgba(0,212,170,0.15);color:var(--green);border:1px solid rgba(0,212,170,0.4);}
+.tag-loss{background:rgba(240,80,110,0.12);color:var(--red);border:1px solid rgba(240,80,110,0.4);}
+.tag-open{background:rgba(245,197,66,0.1);color:var(--gold);border:1px solid rgba(245,197,66,0.3);}
+.tag-absorb{background:rgba(167,139,250,0.12);color:var(--purple);border:1px solid rgba(167,139,250,0.3);}
+.trend-up{color:var(--green);}
+.trend-dn{color:var(--red);}
+.trend-mx{color:var(--dim);}
+#status{font-size:11px;color:var(--dim);margin-bottom:12px;min-height:18px;}
+.spin{display:inline-block;width:12px;height:12px;border:1.5px solid rgba(56,165,248,0.2);
+  border-top-color:var(--blue);border-radius:50%;animation:spin 0.7s linear infinite;
+  vertical-align:middle;margin-right:6px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:40px;color:var(--dim);font-size:11px;}
+.col-badge{font-size:7px;color:var(--gold);margin-left:3px;}
+.progress-bar{width:100%;height:3px;background:var(--border);border-radius:2px;
+  margin-top:6px;overflow:hidden;}
+.progress-fill{height:100%;border-radius:2px;transition:width 0.3s;}
+</style>
+</head>
+<body>
+
+<h1 id="page-title">SIGNAL LOGGER</h1>
+<p class="sub">Volume anomaly backtest &middot; Variable R:R &middot; SL = candle high/low &middot; Universal filter mode</p>
+
+<!-- ROW 1: Pair + Timeframe -->
+<div class="row">
+  <span class="ctrl-label">PAIR</span>
+  <div class="btn-group" id="pair-btns">
+    <button class="seg-btn active" onclick="selectPair('SOL-USD','SOL')">SOL</button>
+    <button class="seg-btn" onclick="selectPair('ETH-USD','ETH')">ETH</button>
+    <button class="seg-btn" onclick="selectPair('BTC-USD','BTC')">BTC</button>
+    <button class="seg-btn" onclick="selectPair('XAU-USD','XAU')">XAU</button>
+    <button class="seg-btn" onclick="selectPair('BNB-USD','BNB')">BNB</button>
+    <button class="seg-btn" onclick="selectPair('XRP-USD','XRP')">XRP</button>
+  </div>
+  <div class="divider"></div>
+  <span class="ctrl-label">TIMEFRAME</span>
+  <div class="btn-group" id="tf-btns">
+    <button class="seg-btn active" onclick="selectTF('5m')">5m</button>
+    <button class="seg-btn" onclick="selectTF('15m')">15m</button>
+    <button class="seg-btn" onclick="selectTF('1h')">1h</button>
+    <button class="seg-btn" onclick="selectTF('4h')">4h</button>
+  </div>
+  <div class="divider"></div>
+  <button onclick="loadData()">&#8635; Refresh</button>
+  <button class="btn-export" onclick="exportCSV()">Export CSV</button>
+</div>
+
+<!-- ROW 2: Vol + RR + Universal Filter toggle -->
+<div class="row">
+  <span class="ctrl-label">MIN VOL</span>
+  <input type="range" id="thresh" min="1.5" max="15" step="0.5" value="2"
+    oninput="setThresh(parseFloat(this.value))">
+  <span class="val-label" id="thresh-val">2.0x</span>
+  <div class="divider"></div>
+  <span class="ctrl-label">R:R</span>
+  <input type="range" id="rr-slider" min="0.5" max="5" step="0.5" value="2.5"
+    oninput="setRR(parseFloat(this.value))">
+  <span class="val-label" id="rr-val">1 : 2.5</span>
+  <div class="divider"></div>
+  <span class="ctrl-label">UNIVERSAL FILTER</span>
+  <button id="uf-btn" class="seg-btn" onclick="toggleUF()" title="LARGE body + COUNTER trend — best combo across all pairs">OFF</button>
+  <div class="divider"></div>
+  <button onclick="clearColFilters()" style="font-size:9px;padding:4px 10px;">Clear Col Filters</button>
+</div>
+
+<!-- Universal filter banner -->
+<div class="uf-banner" id="uf-banner">
+  &#9733; UNIVERSAL FILTER ACTIVE &nbsp;&mdash;&nbsp;
+  <b>LARGE body</b> + <b>COUNTER trend</b> + <b id="uf-dir-label">BEAR</b> signals only
+  &nbsp;&mdash;&nbsp;
+  Direction locked per pair (XAU=BULL, all others=BEAR)
+  &nbsp;&mdash;&nbsp;
+  Breakeven @ current R:R: <b id="uf-be-label">29%</b>
+</div>
+
+<!-- Pair summary cards (universal mode only) -->
+<div class="summary-grid" id="summary-grid" style="display:none"></div>
+
+<!-- Status -->
+<div id="status"><span class="spin"></span>Loading...</div>
+
+<!-- Stats bar -->
+<div class="stats" id="stats-bar" style="display:none">
+  <div class="stat-box">
+    <div class="stat-val" id="s-total" style="color:var(--blue)">-</div>
+    <div class="stat-lbl">SHOWN</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-win" style="color:var(--green)">-</div>
+    <div class="stat-lbl">WINS</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-loss" style="color:var(--red)">-</div>
+    <div class="stat-lbl">LOSSES</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-wr">-</div>
+    <div class="stat-lbl">WIN RATE</div>
+    <div class="progress-bar"><div class="progress-fill" id="wr-bar"></div></div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-be" style="color:var(--muted)">-</div>
+    <div class="stat-lbl">BREAKEVEN</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-ev">-</div>
+    <div class="stat-lbl">EV / TRADE</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-small" style="color:var(--green)">-</div>
+    <div class="stat-lbl">SMALL</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-medium" style="color:var(--blue)">-</div>
+    <div class="stat-lbl">MEDIUM</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-large" style="color:var(--red)">-</div>
+    <div class="stat-lbl">LARGE</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-avg-vol" style="color:var(--gold)">-</div>
+    <div class="stat-lbl">AVG VOL</div>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="tbl-wrap">
+<table>
+  <thead><tr>
+    <th>DATE</th>
+    <th>TIME (NY)</th>
+    <th id="h-result" class="filterable" onclick="cycleFilter('result')">
+      RESULT<span class="col-badge" id="b-result"></span></th>
+    <th id="h-dir" class="filterable" onclick="cycleFilter('dir')">
+      DIR<span class="col-badge" id="b-dir"></span></th>
+    <th id="h-size" class="filterable" onclick="cycleFilter('size')">
+      SIZE<span class="col-badge" id="b-size"></span></th>
+    <th id="h-trend" class="filterable" onclick="cycleFilter('trend')">
+      WITH/COUNTER<span class="col-badge" id="b-trend"></span></th>
+    <th>VOL</th>
+    <th>BODY/RNG</th>
+    <th>BODY RATIO</th>
+    <th>PRIOR 3</th>
+    <th>SL DIST</th>
+    <th>TP TARGET</th>
+    <th>CANDLES</th>
+    <th>OPEN</th><th>HIGH</th><th>LOW</th><th>CLOSE</th>
+    <th>TYPE</th>
+  </tr></thead>
+  <tbody id="log-body">
+    <tr><td colspan="18" class="empty">Loading...</td></tr>
+  </tbody>
+</table>
+</div>
+
+<script>
+var API            = "http://localhost:5000/api";
+var allSignals     = [];
+var allCandles     = [];
+var currentThresh  = 2;
+var currentRR      = 2.5;
+var currentSymbol  = 'SOL-USD';
+var currentLabel   = 'SOL';
+var currentTF      = '5m';
+var ufActive       = false;
+
+// Per-pair direction locks for Universal Filter
+// Based on backtest analysis: direction with positive EV at 1:2.5+
+var UF_DIR = {
+  'SOL': 'BEAR',
+  'ETH': 'BEAR',
+  'BTC': 'BEAR',
+  'XAU': 'BULL',
+  'XRP': 'BEAR',
+  'BNB': 'BEAR'
+};
+
+var colFilters = {
+  result: {idx:0, options:['ALL','WIN','LOSS','OPEN']},
+  dir:    {idx:0, options:['ALL','BULL','BEAR']},
+  size:   {idx:0, options:['ALL','SMALL','MEDIUM','LARGE']},
+  trend:  {idx:0, options:['ALL','WITH TREND','COUNTER']}
+};
+
+// ── Selectors ────────────────────────────────────────────────────────────────
+function selectPair(sym, lbl) {
+  currentSymbol = sym; currentLabel = lbl;
+  document.querySelectorAll('#pair-btns .seg-btn').forEach(function(b){
+    b.classList.toggle('active', b.textContent.trim() === lbl);
+  });
+  updateTitle();
+  updateUFDirLabel();
+  loadData();
+}
+
+function selectTF(tf) {
+  currentTF = tf;
+  document.querySelectorAll('#tf-btns .seg-btn').forEach(function(b){
+    b.classList.toggle('active', b.textContent.trim() === tf);
+  });
+  updateTitle();
+  loadData();
+}
+
+function updateTitle() {
+  document.getElementById('page-title').textContent =
+    currentLabel + '/USD \u00B7 SIGNAL LOGGER \u00B7 ' + currentTF;
+}
+
+function setThresh(v) {
+  currentThresh = v;
+  document.getElementById('thresh-val').textContent = v.toFixed(1) + 'x';
+  renderTable();
+}
+
+function setRR(v) {
+  currentRR = v;
+  var lbl = Number.isInteger(v) ? '1 : ' + v : '1 : ' + v.toFixed(1);
+  document.getElementById('rr-val').textContent = lbl;
+  allSignals = extractSignals(allCandles);
+  renderTable();
+}
+
+function toggleUF() {
+  ufActive = !ufActive;
+  var btn = document.getElementById('uf-btn');
+  btn.textContent = ufActive ? 'ON' : 'OFF';
+  btn.classList.toggle('active-gold', ufActive);
+  document.getElementById('uf-banner').style.display = ufActive ? 'block' : 'none';
+  updateUFDirLabel();
+  renderTable();
+}
+
+function updateUFDirLabel() {
+  var dir = UF_DIR[currentLabel] || 'BEAR';
+  var el = document.getElementById('uf-dir-label');
+  if (el) {
+    el.textContent = dir;
+    el.style.color = dir === 'BULL' ? 'var(--green)' : 'var(--red)';
+  }
+}
+
+// ── Column filters ────────────────────────────────────────────────────────────
+function cycleFilter(col) {
+  var f = colFilters[col];
+  f.idx = (f.idx + 1) % f.options.length;
+  var val = f.options[f.idx];
+  document.getElementById('b-' + col).textContent = val === 'ALL' ? '' : val;
+  document.getElementById('h-' + col).classList.toggle('active-filter', val !== 'ALL');
+  renderTable();
+}
+
+function clearColFilters() {
+  Object.keys(colFilters).forEach(function(col) {
+    colFilters[col].idx = 0;
+    document.getElementById('b-' + col).textContent = '';
+    document.getElementById('h-' + col).classList.remove('active-filter');
+  });
+  renderTable();
+}
+
+// ── Data loading ──────────────────────────────────────────────────────────────
+function loadData() {
+  var st = document.getElementById('status');
+  st.innerHTML = '<span class="spin"></span>Fetching ' + currentLabel + ' ' + currentTF + ' candles...';
+  document.getElementById('stats-bar').style.display = 'none';
+  fetch(API + '/candles?symbol=' + currentSymbol + '&interval=' + currentTF)
+    .then(function(r){ return r.json(); })
+    .then(function(d) {
+      if (d.error) throw new Error(d.error);
+      allCandles = d.candles || [];
+      allSignals = extractSignals(allCandles);
+      st.textContent = 'Done \u2014 ' + allCandles.length + ' candles scanned, '
+        + allSignals.length + ' signals (' + currentTF + ')';
+      document.getElementById('stats-bar').style.display = 'flex';
+      renderTable();
+    })
+    .catch(function(e) {
+      st.innerHTML = '<span style="color:var(--red)">Error: ' + e.message + '</span>';
+    });
+}
+
+// ── Signal extraction ─────────────────────────────────────────────────────────
+function backtest(candles, idx, isBull, slPrice, tpPrice) {
+  var maxLook = 32;
+  for (var i = idx + 1; i < candles.length && i <= idx + maxLook; i++) {
+    var c = candles[i];
+    if (isBull) {
+      if (c.low  <= slPrice) return {result:'LOSS', ch: i - idx};
+      if (c.high >= tpPrice) return {result:'WIN',  ch: i - idx};
+    } else {
+      if (c.high >= slPrice) return {result:'LOSS', ch: i - idx};
+      if (c.low  <= tpPrice) return {result:'WIN',  ch: i - idx};
+    }
+  }
+  return {result:'OPEN', ch: Math.min(maxLook, candles.length - idx - 1)};
+}
+
+function extractSignals(candles) {
+  var P = 20, sigs = [];
+  for (var i = P; i < candles.length; i++) {
+    var c   = candles[i];
+    var t   = Math.floor(c.time / 1000);
+    var sl  = candles.slice(i - P, i);
+
+    var avgVol = sl.reduce(function(s,x){ return s + x.volume; }, 0) / P;
+    if (avgVol === 0) continue;
+    var volScore = c.volume / avgVol;
+
+    var body     = Math.abs(c.close - c.open);
+    var range    = c.high - c.low;
+    var bodyRange= range > 0 ? body / range : 0;
+    var avgBody  = sl.reduce(function(s,x){ return s + Math.abs(x.close-x.open); }, 0) / P;
+    var bodyRatio= avgBody > 0 ? body / avgBody : 1;
+    var isBull   = c.close >= c.open;
+
+    var prior3   = candles.slice(Math.max(0, i-3), i);
+    var pb = 0, pr = 0;
+    prior3.forEach(function(p){ p.close >= p.open ? pb++ : pr++; });
+    var priorTrend = pb > pr ? 'up' : pr > pb ? 'down' : 'mixed';
+    var priorMatch = isBull
+      ? (pb >= 2 ? 'WITH TREND' : pr >= 2 ? 'COUNTER' : 'MIXED')
+      : (pr >= 2 ? 'WITH TREND' : pb >= 2 ? 'COUNTER' : 'MIXED');
+
+    var sizeTag  = bodyRatio < 0.5 ? 'SMALL' : bodyRatio < 0.75 ? 'MEDIUM' : 'LARGE';
+    var sigType  = (volScore >= 2 && bodyRatio < 0.6) ? 'ABSORPTION' : 'MOMENTUM';
+
+    var slDist, slPrice, tpPrice;
+    if (isBull) {
+      slPrice = c.low;  slDist = c.close - c.low;
+      tpPrice = c.close + slDist * currentRR;
+    } else {
+      slPrice = c.high; slDist = c.high - c.close;
+      tpPrice = c.close - slDist * currentRR;
+    }
+    var bt = backtest(candles, i, isBull, slPrice, tpPrice);
+
+    var d2     = new Date(t * 1000);
+    var nyDate = d2.toLocaleDateString('en-US',{timeZone:'America/New_York',year:'numeric',month:'short',day:'numeric'});
+    var nyTime = d2.toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hour12:false});
+
+    sigs.push({
+      t:t, nyDate:nyDate, nyTime:nyTime,
+      volScore:volScore, isBull:isBull,
+      bodyRange:bodyRange, bodyRatio:bodyRatio, sizeTag:sizeTag,
+      priorTrend:priorTrend, priorMatch:priorMatch,
+      open:c.open, high:c.high, low:c.low, close:c.close, volume:c.volume,
+      sigType:sigType, slDist:slDist, slPrice:slPrice, tpPrice:tpPrice,
+      result:bt.result, ch:bt.ch
+    });
+  }
+  sigs.sort(function(a,b){ return b.t - a.t; });
+  return sigs;
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function applyFilters(sigs) {
+  var f = sigs.filter(function(s){ return s.volScore >= currentThresh; });
+
+  // Universal filter: LARGE + COUNTER + per-pair direction lock
+  if (ufActive) {
+    var lockedDir = UF_DIR[currentLabel] || null;
+    f = f.filter(function(s){
+      if (s.sizeTag !== 'LARGE') return false;
+      if (s.priorMatch !== 'COUNTER') return false;
+      if (lockedDir) return (lockedDir === 'BULL') === s.isBull;
+      return true;
+    });
+  } else {
+    var rf = colFilters.result.options[colFilters.result.idx];
+    var df = colFilters.dir.options[colFilters.dir.idx];
+    var sf = colFilters.size.options[colFilters.size.idx];
+    var tf = colFilters.trend.options[colFilters.trend.idx];
+    if (rf !== 'ALL') f = f.filter(function(s){ return s.result === rf; });
+    if (df !== 'ALL') f = f.filter(function(s){ return (df==='BULL') === s.isBull; });
+    if (sf !== 'ALL') f = f.filter(function(s){ return s.sizeTag === sf; });
+    if (tf !== 'ALL') f = f.filter(function(s){ return s.priorMatch === tf; });
+  }
+  return f;
+}
+
+function calcStats(f) {
+  var closed = f.filter(function(s){ return s.result !== 'OPEN'; });
+  var wins   = closed.filter(function(s){ return s.result === 'WIN'; });
+  var wr     = closed.length ? wins.length / closed.length * 100 : 0;
+  var be     = 1 / (1 + currentRR) * 100;
+  var evVal  = (wr/100 * currentRR) - ((1 - wr/100) * 1);
+  var avgVol = f.length ? f.reduce(function(s,x){ return s + x.volScore; }, 0) / f.length : 0;
+  return {
+    total: f.length, wins: wins.length, losses: closed.length - wins.length,
+    closed: closed.length, wr: wr, be: be, ev: evVal, avgVol: avgVol,
+    small:  f.filter(function(s){ return s.sizeTag==='SMALL'; }).length,
+    medium: f.filter(function(s){ return s.sizeTag==='MEDIUM'; }).length,
+    large:  f.filter(function(s){ return s.sizeTag==='LARGE'; }).length
+  };
+}
+
+function updateStatsBar(st) {
+  document.getElementById('s-total').textContent  = st.total;
+  document.getElementById('s-win').textContent    = st.wins;
+  document.getElementById('s-loss').textContent   = st.losses;
+  document.getElementById('s-small').textContent  = st.small;
+  document.getElementById('s-medium').textContent = st.medium;
+  document.getElementById('s-large').textContent  = st.large;
+  document.getElementById('s-avg-vol').textContent= st.avgVol.toFixed(1) + 'x';
+  document.getElementById('s-be').textContent     = Math.round(st.be) + '%';
+
+  var wrEl = document.getElementById('s-wr');
+  wrEl.textContent = st.wr.toFixed(1) + '%';
+  var above = st.wr - st.be;
+  wrEl.style.color = above > 10 ? 'var(--green)' : above > 0 ? 'var(--gold)' : 'var(--red)';
+
+  var bar = document.getElementById('wr-bar');
+  var pct = Math.min(100, (st.wr / 100) * 100);
+  bar.style.width = pct + '%';
+  bar.style.background = above > 10 ? 'var(--green)' : above > 0 ? 'var(--gold)' : 'var(--red)';
+
+  var evEl = document.getElementById('s-ev');
+  evEl.textContent = (st.ev >= 0 ? '+' : '') + st.ev.toFixed(3) + 'R';
+  evEl.style.color = st.ev > 0 ? 'var(--green)' : 'var(--red)';
+
+  document.getElementById('uf-be-label').textContent = Math.round(st.be) + '%';
+}
+
+function renderSummaryCards(sigs) {
+  var grid = document.getElementById('summary-grid');
+  if (!ufActive) { grid.style.display = 'none'; return; }
+  grid.style.display = 'grid';
+  // Show stats for current pair under UF
+  var st = calcStats(sigs);
+  var above = st.wr - st.be;
+  var color = above > 10 ? 'var(--green)' : above > 0 ? 'var(--gold)' : 'var(--red)';
+  var lockedDir = UF_DIR[currentLabel] || 'BEAR';
+  var dirColor  = lockedDir === 'BULL' ? 'var(--green)' : 'var(--red)';
+  grid.innerHTML =
+    '<div class="pair-card">' +
+    '<div class="pair-card-name" style="color:var(--blue)">' + currentLabel + '/USD &middot; ' + currentTF +
+    ' &middot; LARGE+COUNTER+<span style="color:' + dirColor + '">' + lockedDir + '</span></div>' +
+    '<div class="pair-card-stat"><span class="k">Signals</span><span class="v">' + st.total + '</span></div>' +
+    '<div class="pair-card-stat"><span class="k">Closed</span><span class="v">' + st.closed + '</span></div>' +
+    '<div class="pair-card-stat"><span class="k">Win Rate</span><span class="v" style="color:' + color + '">' + st.wr.toFixed(1) + '%</span></div>' +
+    '<div class="pair-card-stat"><span class="k">Breakeven</span><span class="v">' + Math.round(st.be) + '%</span></div>' +
+    '<div class="pair-card-stat"><span class="k">EV / trade</span><span class="v" style="color:' + (st.ev>=0?'var(--green)':'var(--red)') + '">' + (st.ev>=0?'+':'') + st.ev.toFixed(3) + 'R</span></div>' +
+    '<div class="pair-card-stat"><span class="k">Avg Vol</span><span class="v">' + st.avgVol.toFixed(1) + 'x</span></div>' +
+    '</div>';
+}
+
+function renderTable() {
+  var f  = applyFilters(allSignals);
+  var st = calcStats(f);
+  updateStatsBar(st);
+  renderSummaryCards(f);
+
+  var tb = document.getElementById('log-body');
+  if (!f.length) {
+    tb.innerHTML = '<tr><td colspan="18" class="empty">No signals match filters</td></tr>';
+    return;
+  }
+
+  // Limit display to 500 rows to keep browser fast
+  var display = f.slice(0, 500);
+  var rows = '';
+  for (var i = 0; i < display.length; i++) {
+    var s = display[i];
+    var dTag  = s.isBull ? '<span class="tag tag-bull">BULL</span>' : '<span class="tag tag-bear">BEAR</span>';
+    var szCls = s.sizeTag==='SMALL' ? 'tag-small' : s.sizeTag==='MEDIUM' ? 'tag-medium' : 'tag-large';
+    var szTag = '<span class="tag ' + szCls + '">' + s.sizeTag + '</span>';
+    var stCls = s.sigType==='ABSORPTION' ? 'tag-absorb' : s.isBull ? 'tag-bull' : 'tag-bear';
+    var stTag = '<span class="tag ' + stCls + '">' + s.sigType + '</span>';
+    var tIcon = s.priorTrend==='up' ? '&#9650;&#9650;&#9650;' : s.priorTrend==='down' ? '&#9660;&#9660;&#9660;' : '&#9671;';
+    var tCls  = s.priorTrend==='up' ? 'trend-up' : s.priorTrend==='down' ? 'trend-dn' : 'trend-mx';
+    var pmClr = s.priorMatch==='WITH TREND' ? 'var(--green)' : s.priorMatch==='COUNTER' ? 'var(--red)' : 'var(--dim)';
+    var vc    = s.volScore>=5 ? 'var(--red)' : s.volScore>=3 ? 'var(--gold)' : 'var(--blue)';
+    var rTag  = s.result==='WIN'  ? '<span class="tag tag-win">WIN</span>'
+              : s.result==='LOSS' ? '<span class="tag tag-loss">LOSS</span>'
+              :                     '<span class="tag tag-open">OPEN</span>';
+    var chClr = s.ch<=4 ? 'var(--green)' : s.ch<=12 ? 'var(--gold)' : 'var(--dim)';
+
+    rows += '<tr>';
+    rows += '<td style="color:var(--dim)">'    + s.nyDate + '</td>';
+    rows += '<td style="font-weight:700">'      + s.nyTime + '</td>';
+    rows += '<td>' + rTag + '</td>';
+    rows += '<td>' + dTag + '</td>';
+    rows += '<td>' + szTag + '</td>';
+    rows += '<td style="color:' + pmClr + ';font-size:9px">' + s.priorMatch + '</td>';
+    rows += '<td style="color:' + vc + ';font-weight:700">'  + s.volScore.toFixed(1) + 'x</td>';
+    rows += '<td>' + Math.round(s.bodyRange*100) + '%</td>';
+    rows += '<td style="color:var(--muted)">'  + s.bodyRatio.toFixed(2) + '</td>';
+    rows += '<td><span class="' + tCls + '">'  + tIcon + '</span></td>';
+    rows += '<td style="color:var(--dim)">'    + s.slDist.toFixed(2) + '</td>';
+    rows += '<td style="color:var(--gold)">'   + s.tpPrice.toFixed(2) + '</td>';
+    rows += '<td style="color:' + chClr + '">' + s.ch + 'x</td>';
+    rows += '<td style="color:var(--dim)">'    + s.open.toFixed(2) + '</td>';
+    rows += '<td style="color:var(--green)">'  + s.high.toFixed(2) + '</td>';
+    rows += '<td style="color:var(--red)">'    + s.low.toFixed(2)  + '</td>';
+    rows += '<td style="font-weight:700">'     + s.close.toFixed(2)+ '</td>';
+    rows += '<td>' + stTag + '</td>';
+    rows += '</tr>';
+  }
+  if (f.length > 500) {
+    rows += '<tr><td colspan="18" class="empty" style="color:var(--gold)">Showing 500 of ' + f.length + ' signals &mdash; export CSV for full dataset</td></tr>';
+  }
+  tb.innerHTML = rows;
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportCSV() {
+  var f = applyFilters(allSignals);
+  var hdr = ['Date','Time_NY','Result','Direction','Size_Tag','With_Counter',
+    'Vol_Score','Body_Range_Pct','Body_Ratio','Prior_Trend',
+    'SL_Dist','TP_Target','Candles_Held',
+    'Open','High','Low','Close','Volume','Signal_Type'];
+  var lines = [hdr.join(',')];
+  for (var i = 0; i < f.length; i++) {
+    var s = f[i];
+    lines.push([
+      '"' + s.nyDate + '"', s.nyTime, s.result,
+      s.isBull?'BULL':'BEAR', s.sizeTag, s.priorMatch,
+      s.volScore.toFixed(2), Math.round(s.bodyRange*100), s.bodyRatio.toFixed(3),
+      s.priorTrend, s.slDist.toFixed(2), s.tpPrice.toFixed(2), s.ch,
+      s.open.toFixed(4), s.high.toFixed(4), s.low.toFixed(4), s.close.toFixed(4),
+      Math.round(s.volume), s.sigType
+    ].join(','));
+  }
+  var blob = new Blob([lines.join('\n')], {type:'text/csv'});
+  var url  = URL.createObjectURL(blob);
+  var a    = document.createElement('a');
+  a.href = url;
+  var ufSuffix = ufActive ? '_UF' : '';
+  a.download = currentLabel + '_' + currentTF + ufSuffix + '_backtest.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+updateTitle();
+loadData();
+</script>
+</body>
+</html>

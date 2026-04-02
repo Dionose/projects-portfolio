@@ -1,0 +1,54 @@
+{
+  "orders": {
+    "XAU-USD": {
+      "ticket": 272953834,
+      "entry": 5074.4497,
+      "type": "bull",
+      "sym": "XAU-USD",
+      "short": "XAU/USD"
+    },
+    "GBPJPY=X": {
+      "ticket": 272953998,
+      "entry": 209.866179,
+      "type": "bull",
+      "sym": "GBPJPY=X",
+      "short": "GBP/JPY"
+    },
+    "EURCHF=X": {
+      "ticket": 272954289,
+      "entry": 0.911521,
+      "type": "bear",
+      "sym": "EURCHF=X",
+      "short": "EUR/CHF"
+    },
+    "GBPCHF=X": {
+      "ticket": 272954503,
+      "entry": 1.035024,
+      "type": "bull",
+      "sym": "GBPCHF=X",
+      "short": "GBP/CHF"
+    },
+    "CADCHF=X": {
+      "ticket": 272954702,
+      "entry": 0.56579,
+      "type": "bull",
+      "sym": "CADCHF=X",
+      "short": "CAD/CHF"
+    },
+    "EURGBP=X": {
+      "ticket": 272954999,
+      "entry": 0.874929,
+      "type": "bear",
+      "sym": "EURGBP=X",
+      "short": "EUR/GBP"
+    },
+    "EURJPY=X": {
+      "ticket": 272955191,
+      "entry": 182.496064,
+      "type": "bull",
+      "sym": "EURJPY=X",
+      "short": "EUR/JPY"
+    }
+  },
+  "last_event_time": 1772807741483
+}

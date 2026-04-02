@@ -1,0 +1,70 @@
+{
+  "running": true,
+  "timestamp": 1772808191121,
+  "timeStr": "14:43:11 UTC",
+  "pendingOrders": 7,
+  "openPositions": 1,
+  "riskPerTrade": 2000,
+  "accountBalance": 500000,
+  "tracked_orders": [
+    {
+      "sym": "XAU-USD",
+      "short": "XAU/USD",
+      "ticket": 272953834,
+      "entry": 5074.4497,
+      "type": "bull"
+    },
+    {
+      "sym": "GBPJPY=X",
+      "short": "GBP/JPY",
+      "ticket": 272953998,
+      "entry": 209.866179,
+      "type": "bull"
+    },
+    {
+      "sym": "EURCHF=X",
+      "short": "EUR/CHF",
+      "ticket": 272954289,
+      "entry": 0.911521,
+      "type": "bear"
+    },
+    {
+      "sym": "GBPCHF=X",
+      "short": "GBP/CHF",
+      "ticket": 272954503,
+      "entry": 1.035024,
+      "type": "bull"
+    },
+    {
+      "sym": "CADCHF=X",
+      "short": "CAD/CHF",
+      "ticket": 272954702,
+      "entry": 0.56579,
+      "type": "bull"
+    },
+    {
+      "sym": "EURGBP=X",
+      "short": "EUR/GBP",
+      "ticket": 272954999,
+      "entry": 0.874929,
+      "type": "bear"
+    },
+    {
+      "sym": "EURJPY=X",
+      "short": "EUR/JPY",
+      "ticket": 272955191,
+      "entry": 182.496064,
+      "type": "bull"
+    }
+  ],
+  "open_positions": [
+    {
+      "ticket": 272325918,
+      "symbol": "USDCAD",
+      "type": "buy",
+      "volume": 6.8,
+      "price_open": 1.3651200000000001,
+      "profit": 930.22
+    }
+  ]
+}

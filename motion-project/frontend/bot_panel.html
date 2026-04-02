@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>MOTION — Bot Panel</title>
+<style>
+:root{--bg:#07090f;--panel:#0b0e17;--border:#13192a;--text:#d8e8f5;
+  --dim:rgba(216,232,245,0.35);--muted:rgba(216,232,245,0.15);
+  --blue:#38a5f8;--green:#00d4aa;--red:#f0506e;--gold:#f5c542;--purple:#a78bfa;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:20px;}
+h1{font-size:14px;letter-spacing:0.12em;color:var(--blue);margin-bottom:4px;}
+.sub{font-size:10px;color:var(--dim);margin-bottom:20px;letter-spacing:0.06em;}
+
+/* Top row */
+.top-row{display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap;align-items:stretch;}
+
+/* Bot status card */
+.bot-card{background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:16px 20px;min-width:220px;flex:0 0 auto;}
+.bot-card-title{font-size:9px;letter-spacing:0.12em;color:var(--dim);margin-bottom:10px;}
+.bot-status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+  margin-right:6px;vertical-align:middle;}
+.dot-running{background:var(--green);box-shadow:0 0 6px var(--green);}
+.dot-stopped{background:var(--dim);}
+.bot-status-label{font-size:12px;font-weight:700;vertical-align:middle;}
+.bot-stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;}
+.bstat{background:var(--bg);border-radius:4px;padding:6px 10px;}
+.bstat-val{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;}
+.bstat-lbl{font-size:8px;color:var(--dim);letter-spacing:0.08em;margin-top:1px;}
+
+/* Funding cards */
+.funding-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  gap:10px;flex:1;}
+.fund-card{background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:12px 14px;position:relative;overflow:hidden;}
+.fund-card-name{font-size:10px;font-weight:700;letter-spacing:0.08em;margin-bottom:6px;}
+.fund-rate{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;
+  margin-bottom:2px;}
+.fund-sub{font-size:9px;color:var(--dim);}
+.fund-timer{font-size:9px;color:var(--gold);margin-top:4px;}
+.fund-signal{position:absolute;top:10px;right:10px;font-size:8px;font-weight:700;
+  padding:2px 7px;border-radius:3px;letter-spacing:0.07em;}
+.sig-short{background:rgba(240,80,110,0.15);color:var(--red);border:1px solid rgba(240,80,110,0.3);}
+.sig-long{background:rgba(0,212,170,0.12);color:var(--green);border:1px solid rgba(0,212,170,0.3);}
+.fund-bar{position:absolute;bottom:0;left:0;height:3px;transition:width 0.5s;}
+
+/* Positions table */
+.section-title{font-size:9px;letter-spacing:0.12em;color:var(--dim);
+  margin-bottom:10px;margin-top:20px;}
+table{width:100%;border-collapse:collapse;font-size:10px;}
+thead th{padding:6px 10px;text-align:left;font-size:8px;letter-spacing:0.1em;
+  color:var(--dim);border-bottom:1px solid var(--border);white-space:nowrap;
+  background:var(--panel);position:sticky;top:0;z-index:5;}
+tbody tr{border-bottom:1px solid rgba(19,25,42,0.5);}
+tbody tr:hover{background:rgba(56,165,248,0.04);}
+tbody td{padding:6px 10px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.tag{display:inline-block;padding:2px 7px;border-radius:3px;font-size:8px;
+  font-weight:700;letter-spacing:0.07em;}
+.tag-long{background:rgba(0,212,170,0.1);color:var(--green);border:1px solid rgba(0,212,170,0.25);}
+.tag-short{background:rgba(240,80,110,0.1);color:var(--red);border:1px solid rgba(240,80,110,0.25);}
+.tag-win{background:rgba(0,212,170,0.15);color:var(--green);border:1px solid rgba(0,212,170,0.4);}
+.tag-loss{background:rgba(240,80,110,0.12);color:var(--red);border:1px solid rgba(240,80,110,0.4);}
+.empty-row{text-align:center;padding:30px;color:var(--dim);font-size:11px;}
+
+/* Funding history sparklines */
+.history-row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+.hist-card{background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:10px 14px;flex:1;min-width:200px;}
+.hist-title{font-size:9px;letter-spacing:0.1em;color:var(--dim);margin-bottom:8px;}
+.sparkline{width:100%;height:40px;}
+
+#status{font-size:10px;color:var(--dim);margin-bottom:10px;}
+.spin{display:inline-block;width:10px;height:10px;border:1.5px solid rgba(56,165,248,0.2);
+  border-top-color:var(--blue);border-radius:50%;animation:spin 0.7s linear infinite;
+  vertical-align:middle;margin-right:5px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<h1>MOTION &middot; BOT PANEL</h1>
+<p class="sub">Funding rate mean reversion &middot; Binance perpetuals &middot; Auto-refreshes every 30s</p>
+
+<div id="status"><span class="spin"></span>Loading...</div>
+
+<!-- Top row: bot status + live funding rates -->
+<div class="top-row">
+
+  <!-- Bot status -->
+  <div class="bot-card">
+    <div class="bot-card-title">BOT STATUS</div>
+    <div>
+      <span class="bot-status-dot dot-stopped" id="status-dot"></span>
+      <span class="bot-status-label" id="status-label">OFFLINE</span>
+    </div>
+    <div class="bot-stats-grid">
+      <div class="bstat">
+        <div class="bstat-val" id="b-total" style="color:var(--blue)">—</div>
+        <div class="bstat-lbl">TRADES</div>
+      </div>
+      <div class="bstat">
+        <div class="bstat-val" id="b-wr" style="color:var(--gold)">—</div>
+        <div class="bstat-lbl">WIN RATE</div>
+      </div>
+      <div class="bstat">
+        <div class="bstat-val" id="b-pnl">—</div>
+        <div class="bstat-lbl">TOTAL P&amp;L</div>
+      </div>
+      <div class="bstat">
+        <div class="bstat-val" id="b-open" style="color:var(--purple)">—</div>
+        <div class="bstat-lbl">OPEN POS</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live funding rates -->
+  <div class="funding-grid" id="funding-grid">
+    <!-- populated by JS -->
+  </div>
+</div>
+
+<!-- Open positions -->
+<div class="section-title">OPEN POSITIONS</div>
+<table>
+  <thead><tr>
+    <th>PAIR</th><th>SIDE</th><th>ENTRY</th><th>MARK</th>
+    <th>SL</th><th>TP</th><th>FUNDING @ENTRY</th><th>RISK</th><th>OPENED</th>
+  </tr></thead>
+  <tbody id="pos-body"><tr><td colspan="9" class="empty-row">No open positions</td></tr></tbody>
+</table>
+
+<!-- Recent trades -->
+<div class="section-title">RECENT TRADES (last 20)</div>
+<table>
+  <thead><tr>
+    <th>PAIR</th><th>SIDE</th><th>RESULT</th><th>P&amp;L</th>
+    <th>ENTRY</th><th>FUNDING @ENTRY</th><th>RISK</th><th>OPENED</th><th>CLOSED</th>
+  </tr></thead>
+  <tbody id="trades-body"><tr><td colspan="9" class="empty-row">No trades yet</td></tr></tbody>
+</table>
+
+<!-- Funding rate history sparklines -->
+<div class="section-title">FUNDING RATE HISTORY (last 100 settlements)</div>
+<div class="history-row" id="history-row">
+  <!-- populated by JS -->
+</div>
+
+<script>
+var API = "http://localhost:5000/api";
+
+var PAIRS = ['SOL-USD','ETH-USD','BTC-USD','XAU-USD','XRP-USD','BNB-USD'];
+var PAIR_COLORS = {
+  'SOL-USD':'#38a5f8','ETH-USD':'#a78bfa','BTC-USD':'#fb923c',
+  'XAU-USD':'#ffd700','XRP-USD':'#00d4aa','BNB-USD':'#f5c542'
+};
+var SHORT_THRESHOLD =  0.10;
+var LONG_THRESHOLD  = -0.05;
+
+function fmt_time(iso) {
+  if (!iso) return '—';
+  var d = new Date(iso);
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric'}) + ' ' +
+         d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+
+function load_all() {
+  document.getElementById('status').innerHTML =
+    '<span class="spin"></span>Refreshing...';
+
+  Promise.all([
+    fetch(API + '/funding/current').then(function(r){ return r.json(); }),
+    fetch(API + '/bot/status').then(function(r){ return r.json(); }),
+    fetch(API + '/funding/all_history').then(function(r){ return r.json(); }),
+  ]).then(function(results) {
+    var funding = results[0];
+    var bot     = results[1];
+    var history = results[2];
+    render_funding(funding);
+    render_bot(bot);
+    render_history(history);
+    document.getElementById('status').textContent =
+      'Last updated: ' + new Date().toLocaleTimeString();
+  }).catch(function(e) {
+    document.getElementById('status').innerHTML =
+      '<span style="color:var(--red)">Error: ' + e.message +
+      ' — is server.py running?</span>';
+  });
+}
+
+function render_funding(data) {
+  var grid = document.getElementById('funding-grid');
+  var html = '';
+  PAIRS.forEach(function(pair) {
+    var d = data[pair];
+    if (!d || d.error) {
+      html += '<div class="fund-card"><div class="fund-card-name">' + pair.replace('-USD','') +
+              '</div><div style="color:var(--dim);font-size:10px;">—</div></div>';
+      return;
+    }
+    var rate     = d.rate;
+    var color    = rate >= SHORT_THRESHOLD ? 'var(--red)' :
+                   rate <= LONG_THRESHOLD  ? 'var(--green)' : 'var(--text)';
+    var signalHtml = '';
+    if (rate >= SHORT_THRESHOLD)
+      signalHtml = '<div class="fund-signal sig-short">SHORT</div>';
+    else if (rate <= LONG_THRESHOLD)
+      signalHtml = '<div class="fund-signal sig-long">LONG</div>';
+
+    // Bar width represents magnitude (capped at ±0.3%)
+    var barPct   = Math.min(100, Math.abs(rate) / 0.3 * 100);
+    var barColor = rate >= 0 ? 'var(--red)' : 'var(--green)';
+    var pairColor = PAIR_COLORS[pair] || 'var(--blue)';
+
+    html += '<div class="fund-card">' +
+      signalHtml +
+      '<div class="fund-card-name" style="color:' + pairColor + '">' +
+        pair.replace('-USD','') + '</div>' +
+      '<div class="fund-rate" style="color:' + color + '">' +
+        (rate >= 0 ? '+' : '') + rate.toFixed(4) + '%</div>' +
+      '<div class="fund-sub">Mark: $' + d.markPrice.toLocaleString() + '</div>' +
+      '<div class="fund-timer">&#9203; ' + d.minsToFunding.toFixed(0) + 'min to settlement</div>' +
+      '<div class="fund-bar" style="width:' + barPct + '%;background:' + barColor + '"></div>' +
+      '</div>';
+  });
+  grid.innerHTML = html;
+}
+
+function render_bot(bot) {
+  var running = bot.running === true;
+  var dot     = document.getElementById('status-dot');
+  dot.className = 'bot-status-dot ' + (running ? 'dot-running' : 'dot-stopped');
+  document.getElementById('status-label').textContent = running ? 'RUNNING' : 'OFFLINE';
+  document.getElementById('status-label').style.color = running ? 'var(--green)' : 'var(--dim)';
+
+  var stats = bot.stats || {};
+  document.getElementById('b-total').textContent = stats.total_trades || 0;
+  var wr = stats.win_rate;
+  var wrEl = document.getElementById('b-wr');
+  wrEl.textContent = wr != null ? wr.toFixed(1) + '%' : '—';
+  if (wr != null) wrEl.style.color = wr >= 40 ? 'var(--green)' : wr >= 28 ? 'var(--gold)' : 'var(--red)';
+  var pnl = stats.total_pnl;
+  var pnlEl = document.getElementById('b-pnl');
+  pnlEl.textContent = pnl != null ? (pnl >= 0 ? '+$' : '-$') + Math.abs(pnl).toFixed(2) : '—';
+  pnlEl.style.color = pnl != null ? (pnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--dim)';
+  document.getElementById('b-open').textContent = (bot.open_positions || []).length;
+
+  // Open positions
+  var pos = bot.open_positions || [];
+  var pb  = document.getElementById('pos-body');
+  if (!pos.length) {
+    pb.innerHTML = '<tr><td colspan="9" class="empty-row">No open positions</td></tr>';
+  } else {
+    pb.innerHTML = pos.map(function(p) {
+      var sideTag = p.side === 'BUY'
+        ? '<span class="tag tag-long">LONG</span>'
+        : '<span class="tag tag-short">SHORT</span>';
+      return '<tr>' +
+        '<td style="font-weight:700">' + p.symbol.replace('USDT','') + '</td>' +
+        '<td>' + sideTag + '</td>' +
+        '<td>$' + p.entry_price.toFixed(4) + '</td>' +
+        '<td style="color:var(--dim)">—</td>' +
+        '<td style="color:var(--red)">' + p.sl.toFixed(4) + '</td>' +
+        '<td style="color:var(--green)">' + p.tp.toFixed(4) + '</td>' +
+        '<td style="color:' + (p.funding_rate >= 0 ? 'var(--red)' : 'var(--green)') + '">' +
+          (p.funding_rate >= 0 ? '+' : '') + p.funding_rate.toFixed(4) + '%</td>' +
+        '<td>$' + p.risk.toFixed(2) + '</td>' +
+        '<td style="color:var(--dim)">' + fmt_time(p.entry_time) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  // Recent trades
+  var trades = bot.recent_trades || [];
+  var tb     = document.getElementById('trades-body');
+  if (!trades.length) {
+    tb.innerHTML = '<tr><td colspan="9" class="empty-row">No trades yet</td></tr>';
+  } else {
+    tb.innerHTML = trades.map(function(t) {
+      var sideTag = t.side === 'BUY'
+        ? '<span class="tag tag-long">LONG</span>'
+        : '<span class="tag tag-short">SHORT</span>';
+      var resTag = t.result === 'WIN'
+        ? '<span class="tag tag-win">WIN</span>'
+        : '<span class="tag tag-loss">LOSS</span>';
+      var pnlColor = (t.pnl || 0) >= 0 ? 'var(--green)' : 'var(--red)';
+      return '<tr>' +
+        '<td style="font-weight:700">' + (t.symbol || '').replace('USDT','') + '</td>' +
+        '<td>' + sideTag + '</td>' +
+        '<td>' + resTag + '</td>' +
+        '<td style="color:' + pnlColor + ';font-weight:700">' +
+          ((t.pnl||0) >= 0 ? '+' : '') + '$' + Math.abs(t.pnl||0).toFixed(2) + '</td>' +
+        '<td>$' + (t.entry_price||0).toFixed(4) + '</td>' +
+        '<td style="color:' + ((t.funding_rate||0) >= 0 ? 'var(--red)' : 'var(--green)') + '">' +
+          ((t.funding_rate||0) >= 0 ? '+' : '') + (t.funding_rate||0).toFixed(4) + '%</td>' +
+        '<td>$' + (t.risk||0).toFixed(2) + '</td>' +
+        '<td style="color:var(--dim)">' + fmt_time(t.entry_time) + '</td>' +
+        '<td style="color:var(--dim)">' + fmt_time(t.exit_time) + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+}
+
+function render_history(data) {
+  var row  = document.getElementById('history-row');
+  var html = '';
+  PAIRS.forEach(function(pair) {
+    var history = data[pair] || [];
+    if (!history.length) return;
+    var pairColor = PAIR_COLORS[pair] || '#38a5f8';
+    var rates     = history.map(function(h){ return h.rate; });
+    var minR      = Math.min.apply(null, rates);
+    var maxR      = Math.max.apply(null, rates);
+    var range     = maxR - minR || 0.001;
+    var W = 300, H = 40, pad = 4;
+    var pts = rates.map(function(r, i) {
+      var x = pad + (i / (rates.length - 1)) * (W - pad*2);
+      var y = pad + (1 - (r - minR) / range) * (H - pad*2);
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+
+    // Zero line
+    var zeroY = pad + (1 - (0 - minR) / range) * (H - pad*2);
+    var lastRate = rates[rates.length - 1];
+    var lastColor = lastRate >= SHORT_THRESHOLD ? 'var(--red)' :
+                    lastRate <= LONG_THRESHOLD  ? 'var(--green)' : 'var(--dim)';
+
+    html += '<div class="hist-card">' +
+      '<div class="hist-title" style="color:' + pairColor + '">' +
+        pair.replace('-USD','') +
+        ' &nbsp;<span style="color:' + lastColor + '">' +
+        (lastRate >= 0 ? '+' : '') + lastRate.toFixed(4) + '%</span>' +
+      '</div>' +
+      '<svg class="sparkline" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+        '<line x1="' + pad + '" y1="' + zeroY.toFixed(1) + '" ' +
+              'x2="' + (W-pad) + '" y2="' + zeroY.toFixed(1) + '" ' +
+              'stroke="rgba(216,232,245,0.1)" stroke-width="1" stroke-dasharray="3,3"/>' +
+        '<polyline points="' + pts + '" fill="none" stroke="' + pairColor +
+              '" stroke-width="1.5" opacity="0.8"/>' +
+        '<circle cx="' + (pad + (W-pad*2)).toFixed(1) + '" ' +
+                'cy="' + (pad + (1 - (lastRate-minR)/range) * (H-pad*2)).toFixed(1) + '" ' +
+                'r="3" fill="' + lastColor + '"/>' +
+      '</svg>' +
+      '</div>';
+  });
+  row.innerHTML = html;
+}
+
+// Auto-refresh every 30 seconds
+load_all();
+setInterval(load_all, 30000);
+</script>
+</body>
+</html>

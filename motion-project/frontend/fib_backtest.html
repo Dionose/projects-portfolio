@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FIB BACKTEST v3 — 9 Pairs</title>
+<style>
+  :root {
+    --bg:#0a0a0f; --panel:#12121a; --border:#1e1e2e;
+    --text:#e2e8f0; --dim:#4a5568; --gold:#f5c542;
+    --green:#34d399; --red:#f0506e; --blue:#38a5f8;
+    --mono:'JetBrains Mono',monospace; --display:'Barlow Condensed',sans-serif;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Barlow+Condensed:wght@400;600;700;900&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:11px;min-height:100vh;}
+  h1{font-family:var(--display);font-size:28px;font-weight:900;letter-spacing:0.05em;color:var(--gold);padding:20px 24px 0;}
+  .subtitle{color:var(--dim);font-size:10px;padding:4px 24px 16px;letter-spacing:0.1em;}
+  .controls{display:flex;gap:10px;align-items:center;padding:0 24px 16px;flex-wrap:wrap;}
+  .btn{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:8px 18px;
+    border-radius:4px;cursor:pointer;font-family:var(--mono);font-size:10px;letter-spacing:0.08em;
+    transition:all 0.15s;}
+  .btn:hover{border-color:var(--gold);color:var(--gold);}
+  .btn.primary{background:var(--gold);color:#000;border-color:var(--gold);font-weight:700;}
+  .btn.primary:hover{background:#e6b800;}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+  label{color:var(--dim);font-size:9px;letter-spacing:0.1em;}
+  select,input{background:var(--panel);border:1px solid var(--border);color:var(--text);
+    padding:6px 10px;border-radius:4px;font-family:var(--mono);font-size:10px;}
+  .progress-bar{height:3px;background:var(--border);margin:0 24px 16px;border-radius:2px;overflow:hidden;}
+  .progress-fill{height:100%;background:var(--gold);width:0%;transition:width 0.3s;}
+  .status{padding:0 24px 12px;color:var(--dim);font-size:9px;letter-spacing:0.08em;min-height:16px;}
+
+  /* Summary cards */
+  .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;padding:0 24px 20px;}
+  .sum-card{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:14px 16px;}
+  .sum-label{font-size:7px;letter-spacing:0.15em;color:var(--dim);margin-bottom:6px;font-family:var(--display);font-weight:700;}
+  .sum-value{font-family:var(--display);font-size:26px;font-weight:900;}
+  .sum-value.gold{color:var(--gold);}
+  .sum-value.green{color:var(--green);}
+  .sum-value.red{color:var(--red);}
+  .sum-value.blue{color:var(--blue);}
+  .sum-sub{font-size:8px;color:var(--dim);margin-top:3px;}
+
+  /* Pair results table */
+  .pair-table{margin:0 24px 24px;border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+  .pair-table table{width:100%;border-collapse:collapse;}
+  .pair-table th{background:#0e0e18;font-size:7px;letter-spacing:0.15em;color:var(--dim);
+    padding:8px 12px;text-align:left;font-family:var(--display);font-weight:700;border-bottom:1px solid var(--border);}
+  .pair-table td{padding:9px 12px;font-size:10px;border-bottom:1px solid rgba(30,30,46,0.5);}
+  .pair-table tr:last-child td{border-bottom:none;}
+  .pair-table tr:hover td{background:rgba(255,255,255,0.02);}
+  .tag{display:inline-block;padding:2px 6px;border-radius:2px;font-size:7px;font-weight:700;letter-spacing:0.08em;}
+  .tag.pass{background:rgba(52,211,153,0.15);color:var(--green);}
+  .tag.fail{background:rgba(240,80,110,0.15);color:var(--red);}
+  .tag.warn{background:rgba(245,197,66,0.15);color:var(--gold);}
+
+  /* Trade log */
+  .trade-log{margin:0 24px 24px;}
+  .trade-log h3{font-family:var(--display);font-size:14px;font-weight:700;color:var(--dim);
+    letter-spacing:0.1em;margin-bottom:10px;}
+  .log-table{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:400px;overflow-y:auto;}
+  .log-table table{width:100%;border-collapse:collapse;}
+  .log-table th{background:#0e0e18;font-size:7px;letter-spacing:0.12em;color:var(--dim);
+    padding:7px 10px;text-align:left;position:sticky;top:0;z-index:1;}
+  .log-table td{padding:6px 10px;font-size:9px;border-bottom:1px solid rgba(30,30,46,0.4);}
+  .log-table tr.win td{color:var(--green);}
+  .log-table tr.loss td{color:var(--red);}
+  .log-table tr.loss td:first-child,.log-table tr.win td:first-child{color:var(--text);}
+
+  .filter-bar{display:flex;gap:8px;margin:0 24px 10px;flex-wrap:wrap;}
+  .filter-btn{background:var(--panel);border:1px solid var(--border);color:var(--dim);
+    padding:4px 12px;border-radius:3px;cursor:pointer;font-family:var(--mono);font-size:9px;}
+  .filter-btn.active{border-color:var(--gold);color:var(--gold);}
+
+  .pair-filter{display:flex;gap:6px;flex-wrap:wrap;margin:0 24px 12px;}
+  .pair-chip{background:var(--panel);border:1px solid var(--border);color:var(--dim);
+    padding:3px 10px;border-radius:12px;cursor:pointer;font-size:9px;transition:all 0.1s;}
+  .pair-chip.active{border-color:var(--gold);color:var(--gold);background:rgba(245,197,66,0.08);}
+
+  .empty{padding:40px;text-align:center;color:var(--dim);font-size:10px;letter-spacing:0.1em;}
+</style>
+</head>
+<body>
+
+<h1>FIB BACKTEST v3</h1>
+<div class="subtitle">61.8% RETRACEMENT · 9 PAIRS · 1H · UPDATED SWING LOGIC</div>
+
+<div class="controls">
+  <div>
+    <label>LOOKBACK (CANDLES)</label><br>
+    <input type="number" id="lookback" value="5000" min="200" max="10000" style="width:100px">
+  </div>
+  <div>
+    <label>MIN SWING %</label><br>
+    <input type="number" id="minSwing" value="0.3" min="0.1" max="2" step="0.1" style="width:80px">
+  </div>
+  <div>
+    <label>FIB LEVEL</label><br>
+    <input type="number" id="fibLevel" value="0.618" min="0.3" max="0.9" step="0.001" style="width:80px">
+  </div>
+  <div>
+    <label>PIVOT N</label><br>
+    <input type="number" id="pivotN" value="3" min="2" max="6" style="width:60px">
+  </div>
+  <button class="btn primary" id="runBtn" onclick="runBacktest()">▶ RUN BACKTEST</button>
+  <button class="btn" onclick="exportCSV()">↓ EXPORT CSV</button>
+</div>
+
+<div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+<div class="status" id="status">Ready — click RUN to start</div>
+
+<div class="summary-grid" id="summaryGrid"></div>
+
+<div id="pairTableWrap"></div>
+
+<div id="tradeLogWrap"></div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────
+const PAIRS = [
+  {sym:'XAU-USD', short:'XAU/USD', src:'binance', bSym:'PAXGUSDT'},
+  {sym:'GBPJPY=X', short:'GBP/JPY', src:'yahoo'},
+  {sym:'EURCHF=X', short:'EUR/CHF', src:'yahoo'},
+  {sym:'GBPCHF=X', short:'GBP/CHF', src:'yahoo'},
+  {sym:'USDCAD=X', short:'USD/CAD', src:'yahoo'},
+  {sym:'CADCHF=X', short:'CAD/CHF', src:'yahoo'},
+  {sym:'AUDUSD=X', short:'AUD/USD', src:'yahoo'},
+  {sym:'EURGBP=X', short:'EUR/GBP', src:'yahoo'},
+  {sym:'AUDCHF=X', short:'AUD/CHF', src:'yahoo'},
+];
+
+const SERVER = 'http://localhost:5000';
+let allTrades = [];
+let pairResults = [];
+
+// ── Data fetching ─────────────────────────────────────────────
+async function fetchCandles(pair, lookback) {
+  try {
+    if (pair.src === 'binance') {
+      const url = `https://api.binance.com/api/v3/klines?symbol=${pair.bSym}&interval=1h&limit=${lookback}`;
+      const r = await fetch(url);
+      const data = await r.json();
+      return data.map(k => ({
+        time:  k[0],
+        open:  parseFloat(k[1]),
+        high:  parseFloat(k[2]),
+        low:   parseFloat(k[3]),
+        close: parseFloat(k[4]),
+        volume:parseFloat(k[5]),
+      }));
+    } else {
+      const url = `${SERVER}/api/yahoo?symbol=${encodeURIComponent(pair.sym)}&interval=1h`;
+      const r = await fetch(url);
+      const data = await r.json();
+      return (data.candles || []).slice(-lookback);
+    }
+  } catch(e) {
+    console.error(`Fetch failed for ${pair.short}:`, e);
+    return [];
+  }
+}
+
+// ── Pivot detection ───────────────────────────────────────────
+function getPivots(candles, n) {
+  const highs = [], lows = [];
+  for (let i = n; i < candles.length - n; i++) {
+    let isH = true, isL = true;
+    for (let j = 1; j <= n; j++) {
+      if (candles[i].high <= candles[i-j].high || candles[i].high <= candles[i+j].high) isH = false;
+      if (candles[i].low  >= candles[i-j].low  || candles[i].low  >= candles[i+j].low)  isL = false;
+    }
+    if (isH) highs.push({i, price: candles[i].high});
+    if (isL) lows.push( {i, price: candles[i].low});
+  }
+  return {highs, lows};
+}
+
+// ── Swing detection — matches live server logic exactly ───────
+function findSwing(candles, pivotN, minSwingPct, fibLevel) {
+  const WIN = 200;
+  if (candles.length < WIN) return null;
+  const slice  = candles.slice(-WIN);
+  const offset = candles.length - WIN;
+  const {highs, lows} = getPivots(slice, pivotN);
+  if (!highs.length || !lows.length) return null;
+  const cur = candles[candles.length-1].close;
+
+  const bull = [], bear = [];
+
+  // Bull candidates
+  for (let hi = highs.length-1; hi >= 0; hi--) {
+    const sh = highs[hi];
+    const pl = lows.filter(l => l.i < sh.i);
+    if (!pl.length) continue;
+    const sl = pl.reduce((a,b) => a.price < b.price ? a : b);
+    if ((sh.price - sl.price) / sl.price < minSwingPct) continue;
+    if (cur < sl.price * 0.995) continue;
+    if (cur > sh.price * 1.005) continue;
+    bull.push({
+      type:'bull',
+      swingHigh:{price:sh.price, time:candles[offset+sh.i].time},
+      swingLow: {price:sl.price, time:candles[offset+sl.i].time},
+    });
+  }
+
+  // Bear candidates
+  for (let li = lows.length-1; li >= 0; li--) {
+    const sl = lows[li];
+    const ph = highs.filter(h => h.i < sl.i);
+    if (!ph.length) continue;
+    const sh = ph.reduce((a,b) => a.price > b.price ? a : b);
+    if ((sh.price - sl.price) / sh.price < minSwingPct) continue;
+    if (cur > sh.price * 1.005) continue;
+    if (cur < sl.price * 0.995) continue;
+    bear.push({
+      type:'bear',
+      swingHigh:{price:sh.price, time:candles[offset+sh.i].time},
+      swingLow: {price:sl.price, time:candles[offset+sl.i].time},
+    });
+  }
+
+  // Try candidates in order, skip played-out ones
+  for (const sw of [...bull, ...bear]) {
+    const isBull = sw.type === 'bull';
+    const rng    = sw.swingHigh.price - sw.swingLow.price;
+    const entry  = isBull ? sw.swingHigh.price - fibLevel * rng
+                           : sw.swingLow.price  + fibLevel * rng;
+    const sl_p   = isBull ? sw.swingLow.price  : sw.swingHigh.price;
+    const tp_p   = isBull ? sw.swingHigh.price : sw.swingLow.price;
+
+    const startT = Math.max(sw.swingHigh.time, sw.swingLow.time);
+    const post   = candles.filter(c => c.time > startT);
+
+    let touched = false, playedOut = false;
+    for (const c of post) {
+      if (!touched) {
+        if (isBull  && c.low  <= entry * 1.001) touched = true;
+        if (!isBull && c.high >= entry * 0.999) touched = true;
+      } else {
+        if (isBull  && (c.low <= sl_p || c.high >= tp_p)) { playedOut = true; break; }
+        if (!isBull && (c.high >= sl_p || c.low <= tp_p)) { playedOut = true; break; }
+      }
+    }
+    if (!playedOut) return sw;
+  }
+  return null;
+}
+
+// ── Backtest engine ───────────────────────────────────────────
+// Simulation rules (mirrors live system exactly):
+//   1. Scan for swing at candle i
+//   2. If swing found and not already used — place pending order at 61.8%
+//   3. Scan forward candle by candle:
+//      a. If swing invalidated (price breaks structure) — cancel order, mark used, restart scan
+//      b. If swing shifts (new swingKey) — cancel order, treat as new setup next iteration
+//      c. If entry filled — wait for SL or TP hit
+//      d. If SL hit → loss. If TP hit → win. Record trade, mark used, advance i.
+//   4. One trade per swing — usedSwings set prevents re-entry
+function backtestPair(candles, pivotN, minSwingPct, fibLevel) {
+  const trades     = [];
+  const WIN        = 200;
+  const usedSwings = new Set();
+  let   i          = WIN;
+
+  while (i < candles.length) {
+    // Detect swing at current candle
+    const slice  = candles.slice(0, i+1);
+    const swing  = findSwing(slice, pivotN, minSwingPct, fibLevel);
+
+    if (!swing) { i++; continue; }
+
+    const isBull   = swing.type === 'bull';
+    const rng      = swing.swingHigh.price - swing.swingLow.price;
+    const entry    = isBull ? swing.swingHigh.price - fibLevel * rng
+                             : swing.swingLow.price  + fibLevel * rng;
+    const sl       = isBull ? swing.swingLow.price  : swing.swingHigh.price;
+    const tp       = isBull ? swing.swingHigh.price : swing.swingLow.price;
+    const risk     = Math.abs(entry - sl);
+    const reward   = Math.abs(tp - entry);
+    const swingKey = `${swing.type}_${swing.swingHigh.price.toFixed(3)}_${swing.swingLow.price.toFixed(3)}`;
+
+    if (risk === 0 || usedSwings.has(swingKey)) { i++; continue; }
+
+    // Pending order placed — scan forward for fill or invalidation
+    let filled = false, fillCandle = -1, outcome = null;
+
+    for (let j = i+1; j < candles.length; j++) {
+      const c = candles[j];
+
+      // Check if swing is still alive
+      const swingAlive = isBull
+        ? (c.close > sl * 0.995 && c.close < swing.swingHigh.price * 1.005)
+        : (c.close < swing.swingHigh.price * 1.005 && c.close > sl * 0.995);
+
+      if (!swingAlive) {
+        // Structure broken — cancel order
+        usedSwings.add(swingKey);
+        i = j; // resume scan from here
+        break;
+      }
+
+      // Check if swing has shifted (new pivots formed)
+      const currentSlice = candles.slice(0, j+1);
+      const currentSwing = findSwing(currentSlice, pivotN, minSwingPct, fibLevel);
+      if (currentSwing) {
+        const currentKey = `${currentSwing.type}_${currentSwing.swingHigh.price.toFixed(3)}_${currentSwing.swingLow.price.toFixed(3)}`;
+        if (currentKey !== swingKey) {
+          // Swing shifted — cancel old order, will pick up new one next outer iteration
+          usedSwings.add(swingKey);
+          i = j;
+          break;
+        }
+      }
+
+      if (!filled) {
+        // Check for entry fill
+        const hit = isBull ? c.low <= entry * 1.001 : c.high >= entry * 0.999;
+        if (hit) { filled = true; fillCandle = j; }
+      } else {
+        // In trade — check for SL or TP
+        if (isBull) {
+          if (c.low  <= sl)  { outcome = 'loss'; i = j+1; break; }
+          if (c.high >= tp)  { outcome = 'win';  i = j+1; break; }
+        } else {
+          if (c.high >= sl)  { outcome = 'loss'; i = j+1; break; }
+          if (c.low  <= tp)  { outcome = 'win';  i = j+1; break; }
+        }
+      }
+    }
+
+    if (filled && outcome) {
+      trades.push({
+        time:     new Date(candles[fillCandle].time).toISOString().slice(0,16),
+        type:     swing.type,
+        entry:    entry.toFixed(5),
+        sl:       sl.toFixed(5),
+        tp:       tp.toFixed(5),
+        rr:       (reward/risk).toFixed(2),
+        outcome,
+        swingKey,
+      });
+      usedSwings.add(swingKey);
+    } else if (!filled || !outcome) {
+      // Didn't resolve cleanly — mark used and advance
+      if (!usedSwings.has(swingKey)) {
+        usedSwings.add(swingKey);
+        i++;
+      }
+    }
+  }
+  return trades;
+}
+
+// ── Run all pairs ─────────────────────────────────────────────
+async function runBacktest() {
+  const btn      = document.getElementById('runBtn');
+  const progress = document.getElementById('progressFill');
+  const status   = document.getElementById('status');
+  btn.disabled   = true;
+  allTrades      = [];
+  pairResults    = [];
+
+  const lookback  = parseInt(document.getElementById('lookback').value);
+  const minSwing  = parseFloat(document.getElementById('minSwing').value) / 100;
+  const fibLevel  = parseFloat(document.getElementById('fibLevel').value);
+  const pivotN    = parseInt(document.getElementById('pivotN').value);
+
+  document.getElementById('summaryGrid').innerHTML   = '';
+  document.getElementById('pairTableWrap').innerHTML = '';
+  document.getElementById('tradeLogWrap').innerHTML  = '';
+
+  for (let pi = 0; pi < PAIRS.length; pi++) {
+    const pair = PAIRS[pi];
+    status.textContent = `Fetching ${pair.short}…`;
+    progress.style.width = `${(pi / PAIRS.length) * 50}%`;
+
+    const candles = await fetchCandles(pair, lookback);
+    if (candles.length < 250) {
+      status.textContent = `${pair.short}: insufficient data (${candles.length} candles)`;
+      continue;
+    }
+
+    status.textContent = `Running ${pair.short} — ${candles.length} candles…`;
+    progress.style.width = `${50 + (pi / PAIRS.length) * 50}%`;
+
+    // Run in chunks to avoid blocking UI
+    await new Promise(r => setTimeout(r, 10));
+    const trades = backtestPair(candles, pivotN, minSwing, fibLevel);
+
+    const pairTrades = trades.map(t => ({...t, pair: pair.short, sym: pair.sym}));
+    allTrades.push(...pairTrades);
+
+    const wins   = trades.filter(t => t.outcome === 'win').length;
+    const losses = trades.filter(t => t.outcome === 'loss').length;
+    const total  = wins + losses;
+    const wr     = total ? wins / total : 0;
+    const avgRR  = total ? trades.reduce((s,t) => s + parseFloat(t.rr), 0) / total : 0;
+
+    // Profit factor
+    const grossWin  = trades.filter(t=>t.outcome==='win').reduce((s,t)=>s+parseFloat(t.rr),0);
+    const grossLoss = losses;
+    const pf        = grossLoss > 0 ? grossWin / grossLoss : grossWin;
+
+    // Max drawdown in R
+    let peak=0, dd=0, maxDD=0, runningR=0;
+    for (const t of trades) {
+      runningR += t.outcome==='win' ? parseFloat(t.rr) : -1;
+      if (runningR > peak) peak = runningR;
+      dd = peak - runningR;
+      if (dd > maxDD) maxDD = dd;
+    }
+
+    // Max consecutive losses
+    let maxConsec=0, consec=0;
+    for (const t of trades) {
+      if (t.outcome==='loss') { consec++; maxConsec=Math.max(maxConsec,consec); }
+      else consec=0;
+    }
+
+    pairResults.push({
+      pair: pair.short, sym: pair.sym,
+      total, wins, losses,
+      wr: (wr*100).toFixed(1),
+      avgRR: avgRR.toFixed(2),
+      pf: pf.toFixed(2),
+      maxDD: maxDD.toFixed(1),
+      maxConsec,
+      netR: (grossWin - grossLoss).toFixed(1),
+    });
+  }
+
+  progress.style.width = '100%';
+  renderResults();
+  btn.disabled = false;
+  status.textContent = `Done — ${allTrades.length} trades across ${pairResults.length} pairs`;
+}
+
+// ── Render ────────────────────────────────────────────────────
+function renderResults() {
+  const total  = allTrades.length;
+  const wins   = allTrades.filter(t=>t.outcome==='win').length;
+  const losses = allTrades.filter(t=>t.outcome==='loss').length;
+  const wr     = total ? (wins/total*100).toFixed(1) : 0;
+
+  const grossWin  = allTrades.filter(t=>t.outcome==='win').reduce((s,t)=>s+parseFloat(t.rr),0);
+  const grossLoss = losses;
+  const pf        = grossLoss>0 ? (grossWin/grossLoss).toFixed(2) : grossWin.toFixed(2);
+
+  let peak=0,maxDD=0,runR=0;
+  for(const t of allTrades){
+    runR += t.outcome==='win'?parseFloat(t.rr):-1;
+    if(runR>peak) peak=runR;
+    const dd=peak-runR; if(dd>maxDD) maxDD=dd;
+  }
+  const netR = (grossWin - grossLoss).toFixed(1);
+
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="sum-card"><div class="sum-label">TOTAL TRADES</div><div class="sum-value blue">${total}</div><div class="sum-sub">${wins}W · ${losses}L</div></div>
+    <div class="sum-card"><div class="sum-label">WIN RATE</div><div class="sum-value ${wr>=50?'green':'red'}">${wr}%</div><div class="sum-sub">across all pairs</div></div>
+    <div class="sum-card"><div class="sum-label">PROFIT FACTOR</div><div class="sum-value ${pf>=1.5?'green':pf>=1?'gold':'red'}">${pf}</div><div class="sum-sub">gross win / gross loss</div></div>
+    <div class="sum-card"><div class="sum-label">NET R</div><div class="sum-value ${netR>0?'green':'red'}">${netR}R</div><div class="sum-sub">total risk units</div></div>
+    <div class="sum-card"><div class="sum-label">MAX DRAWDOWN</div><div class="sum-value ${maxDD<15?'green':maxDD<25?'gold':'red'}">${maxDD.toFixed(1)}R</div><div class="sum-sub">peak to trough</div></div>
+  `;
+
+  // Pair table
+  const rows = pairResults.map(r => {
+    const pfN     = parseFloat(r.pf);
+    const ddN     = parseFloat(r.maxDD);
+    const wrN     = parseFloat(r.wr);
+    const pfTag   = pfN>=1.65?'pass':pfN>=1.2?'warn':'fail';
+    const ddTag   = ddN<17?'pass':ddN<25?'warn':'fail';
+    const wrTag   = wrN>=48?'pass':wrN>=40?'warn':'fail';
+    return `<tr>
+      <td style="font-weight:700;color:var(--text)">${r.pair}</td>
+      <td>${r.total}</td>
+      <td><span class="tag ${wrTag}">${r.wr}%</span></td>
+      <td><span class="tag ${pfTag}">PF ${r.pf}</span></td>
+      <td style="color:${parseFloat(r.netR)>0?'var(--green)':'var(--red)'}">${r.netR}R</td>
+      <td><span class="tag ${ddTag}">${r.maxDD}R DD</span></td>
+      <td style="color:var(--dim)">${r.maxConsec}</td>
+      <td style="color:var(--dim)">${r.avgRR}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('pairTableWrap').innerHTML = `
+    <div class="pair-table">
+      <table>
+        <thead><tr>
+          <th>PAIR</th><th>TRADES</th><th>WIN RATE</th><th>PROFIT FACTOR</th>
+          <th>NET R</th><th>MAX DD</th><th>MAX CONSEC LOSS</th><th>AVG R:R</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+
+  renderTradeLog(allTrades, 'all', 'all');
+}
+
+let activeOutcome = 'all';
+let activePair    = 'all';
+
+function renderTradeLog(trades, outcome, pair) {
+  activeOutcome = outcome;
+  activePair    = pair;
+
+  let filtered = trades;
+  if (outcome !== 'all') filtered = filtered.filter(t=>t.outcome===outcome);
+  if (pair    !== 'all') filtered = filtered.filter(t=>t.pair===pair);
+
+  const pairChips = ['all', ...PAIRS.map(p=>p.short)].map(p =>
+    `<div class="pair-chip ${activePair===p?'active':''}" onclick="renderTradeLog(allTrades,'${activeOutcome}','${p}')">${p==='all'?'ALL PAIRS':p}</div>`
+  ).join('');
+
+  const filterBtns = ['all','win','loss'].map(o =>
+    `<button class="filter-btn ${activeOutcome===o?'active':''}" onclick="renderTradeLog(allTrades,'${o}','${activePair}')">${o.toUpperCase()}</button>`
+  ).join('');
+
+  const rows = filtered.slice(-500).reverse().map(t =>
+    `<tr class="${t.outcome}">
+      <td>${t.time}</td>
+      <td style="font-weight:700">${t.pair}</td>
+      <td style="color:${t.type==='bull'?'var(--green)':'var(--red)'}">${t.type==='bull'?'↑ BUY':'↓ SELL'}</td>
+      <td>${t.entry}</td><td>${t.sl}</td><td>${t.tp}</td>
+      <td>${t.rr}R</td>
+      <td style="font-weight:700;color:${t.outcome==='win'?'var(--green)':'var(--red)'}">${t.outcome==='win'?'WIN':'LOSS'}</td>
+    </tr>`
+  ).join('');
+
+  document.getElementById('tradeLogWrap').innerHTML = `
+    <div class="trade-log">
+      <h3>TRADE LOG — ${filtered.length} trades</h3>
+      <div class="filter-bar">${filterBtns}</div>
+      <div class="pair-filter">${pairChips}</div>
+      <div class="log-table">
+        <table>
+          <thead><tr><th>TIME</th><th>PAIR</th><th>DIR</th><th>ENTRY</th><th>SL</th><th>TP</th><th>R:R</th><th>RESULT</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="8" class="empty">No trades match filter</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Export CSV ────────────────────────────────────────────────
+function exportCSV() {
+  if (!allTrades.length) return;
+  const hdr = 'pair,time,type,entry,sl,tp,rr,outcome,swingKey\n';
+  const rows = allTrades.map(t =>
+    `${t.pair},${t.time},${t.type},${t.entry},${t.sl},${t.tp},${t.rr},${t.outcome},${t.swingKey||''}`
+  ).join('\n');
+  const blob = new Blob([hdr+rows], {type:'text/csv'});
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `fib_backtest_v3_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+</script>
+</body>
+</html>

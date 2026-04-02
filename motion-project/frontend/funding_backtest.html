@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>MOTION — Funding Rate Backtest</title>
+<style>
+:root{--bg:#07090f;--panel:#0b0e17;--border:#13192a;--text:#d8e8f5;
+  --dim:rgba(216,232,245,0.35);--muted:rgba(216,232,245,0.15);
+  --blue:#38a5f8;--green:#00d4aa;--red:#f0506e;--gold:#f5c542;--purple:#a78bfa;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:20px;}
+h1{font-size:15px;letter-spacing:0.1em;color:var(--blue);margin-bottom:4px;}
+.sub{font-size:10px;color:var(--dim);margin-bottom:18px;letter-spacing:0.06em;}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.ctrl-label{font-size:9px;color:var(--dim);letter-spacing:0.08em;white-space:nowrap;}
+.divider{width:1px;height:20px;background:var(--border);}
+button{padding:5px 14px;border-radius:4px;font-size:10px;font-family:Arial,sans-serif;
+  cursor:pointer;border:1px solid var(--border);background:rgba(56,165,248,0.12);
+  color:var(--blue);letter-spacing:0.06em;transition:all 0.15s;}
+button:hover{background:rgba(56,165,248,0.22);}
+.btn-run{background:rgba(0,212,170,0.12);color:var(--green);
+  border-color:rgba(0,212,170,0.3);font-weight:700;padding:6px 20px;}
+.btn-export{background:rgba(245,197,66,0.1);color:var(--gold);
+  border-color:rgba(245,197,66,0.3);}
+.seg-btn{padding:4px 12px;border-radius:3px;font-size:10px;font-weight:700;
+  letter-spacing:0.07em;cursor:pointer;border:1px solid var(--border);
+  background:var(--panel);color:var(--dim);font-family:Arial;transition:all 0.15s;}
+.seg-btn:hover{color:var(--text);border-color:rgba(56,165,248,0.4);}
+.seg-btn.active{background:rgba(56,165,248,0.15);color:var(--blue);
+  border-color:rgba(56,165,248,0.5);}
+.seg-btn.active-red{background:rgba(240,80,110,0.15);color:var(--red);
+  border-color:rgba(240,80,110,0.5);}
+input[type=number]{background:var(--panel);border:1px solid var(--border);
+  color:var(--text);border-radius:4px;padding:4px 8px;font-size:10px;width:72px;}
+input[type=range]{-webkit-appearance:none;width:80px;height:2px;
+  background:var(--border);border-radius:1px;cursor:pointer;outline:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;
+  height:10px;border-radius:50%;background:var(--blue);cursor:pointer;}
+.val-label{font-size:10px;font-weight:700;color:var(--blue);min-width:36px;}
+
+/* Method badge */
+.method-badge{font-size:9px;padding:3px 10px;border-radius:3px;font-weight:700;
+  letter-spacing:0.07em;border:1px solid rgba(0,212,170,0.4);
+  background:rgba(0,212,170,0.08);color:var(--green);}
+
+/* Contrarian banner */
+.contra-banner{display:none;background:rgba(240,80,110,0.07);
+  border:1px solid rgba(240,80,110,0.3);border-radius:6px;
+  padding:10px 16px;margin-bottom:14px;font-size:10px;color:var(--red);}
+.contra-banner b{color:var(--text);}
+
+/* Stats */
+.stats{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;}
+.stat-box{background:var(--panel);border:1px solid var(--border);border-radius:4px;
+  padding:8px 14px;min-width:90px;}
+.stat-val{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;}
+.stat-lbl{font-size:8px;color:var(--dim);letter-spacing:0.1em;margin-top:2px;}
+.prog-bar{width:100%;height:3px;background:var(--border);border-radius:2px;
+  margin-top:4px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:2px;transition:width 0.4s;}
+
+/* Chart */
+.chart-wrap{background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:14px;margin-bottom:16px;}
+.chart-title{font-size:9px;color:var(--dim);letter-spacing:0.1em;margin-bottom:10px;}
+#equity-svg{width:100%;height:130px;display:block;}
+
+/* Monthly */
+.monthly-wrap{background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:14px;margin-bottom:16px;}
+.monthly-title{font-size:9px;color:var(--dim);letter-spacing:0.1em;margin-bottom:10px;}
+.monthly-grid{display:flex;gap:6px;flex-wrap:wrap;}
+.month-cell{background:var(--bg);border-radius:4px;padding:6px 10px;
+  min-width:90px;border:1px solid var(--border);}
+.month-name{font-size:8px;color:var(--dim);letter-spacing:0.08em;}
+.month-pnl{font-size:13px;font-weight:700;margin-top:2px;}
+.month-trades{font-size:8px;color:var(--dim);margin-top:1px;}
+
+/* Table */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:10px;}
+thead th{padding:6px 10px;text-align:left;font-size:8px;letter-spacing:0.1em;
+  color:var(--dim);border-bottom:1px solid var(--border);white-space:nowrap;
+  position:sticky;top:0;background:var(--panel);z-index:10;}
+tbody tr{border-bottom:1px solid rgba(19,25,42,0.5);}
+tbody tr:hover{background:rgba(56,165,248,0.04);}
+tbody td{padding:5px 10px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.tag{display:inline-block;padding:2px 7px;border-radius:3px;font-size:8px;
+  font-weight:700;letter-spacing:0.07em;}
+.tag-long{background:rgba(0,212,170,0.1);color:var(--green);
+  border:1px solid rgba(0,212,170,0.25);}
+.tag-short{background:rgba(240,80,110,0.1);color:var(--red);
+  border:1px solid rgba(240,80,110,0.25);}
+.tag-win{background:rgba(0,212,170,0.15);color:var(--green);
+  border:1px solid rgba(0,212,170,0.4);}
+.tag-loss{background:rgba(240,80,110,0.12);color:var(--red);
+  border:1px solid rgba(240,80,110,0.4);}
+.tag-open{background:rgba(245,197,66,0.1);color:var(--gold);
+  border:1px solid rgba(245,197,66,0.3);}
+.empty{text-align:center;padding:40px;color:var(--dim);font-size:11px;}
+#status{font-size:11px;color:var(--dim);margin-bottom:14px;min-height:18px;}
+.spin{display:inline-block;width:12px;height:12px;
+  border:1.5px solid rgba(56,165,248,0.2);border-top-color:var(--blue);
+  border-radius:50%;animation:spin 0.7s linear infinite;
+  vertical-align:middle;margin-right:6px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<h1>MOTION &middot; FUNDING RATE BACKTEST</h1>
+<p class="sub">
+  Accurate SL/TP simulation using real 1h candle data &middot;
+  Full paginated history &middot; Contrarian mode &middot; No API keys needed
+</p>
+
+<!-- ROW 1: Pair + history -->
+<div class="row">
+  <span class="ctrl-label">PAIR</span>
+  <div style="display:flex;gap:5px;" id="pair-btns">
+    <button class="seg-btn active" onclick="selectPair('SOL-USD','SOL')">SOL</button>
+    <button class="seg-btn" onclick="selectPair('ETH-USD','ETH')">ETH</button>
+    <button class="seg-btn" onclick="selectPair('BTC-USD','BTC')">BTC</button>
+    <button class="seg-btn" onclick="selectPair('XAU-USD','XAU')">XAU</button>
+    <button class="seg-btn" onclick="selectPair('XRP-USD','XRP')">XRP</button>
+    <button class="seg-btn" onclick="selectPair('BNB-USD','BNB')">BNB</button>
+    <button class="seg-btn" onclick="selectPair('ALL','ALL')">ALL PAIRS</button>
+  </div>
+  <div class="divider"></div>
+  <span class="ctrl-label">HISTORY</span>
+  <div style="display:flex;gap:5px;" id="year-btns">
+    <button class="seg-btn" onclick="selectYears(1)">1Y</button>
+    <button class="seg-btn" onclick="selectYears(2)">2Y</button>
+    <button class="seg-btn active" onclick="selectYears(4)">4Y</button>
+  </div>
+  <div class="method-badge">&#10003; CANDLE SL/TP</div>
+</div>
+
+<!-- ROW 2: Params -->
+<div class="row">
+  <span class="ctrl-label">SHORT WHEN &ge;</span>
+  <input type="number" id="short-thresh" value="0.10" step="0.01" min="0.01">
+  <span style="font-size:9px;color:var(--dim)">%</span>
+  <div class="divider"></div>
+  <span class="ctrl-label">LONG WHEN &le;</span>
+  <input type="number" id="long-thresh" value="-0.05" step="0.01" max="-0.01">
+  <span style="font-size:9px;color:var(--dim)">%</span>
+  <div class="divider"></div>
+  <span class="ctrl-label">R:R</span>
+  <input type="range" id="rr-slider" min="0.5" max="5" step="0.5" value="1"
+    oninput="setRR(parseFloat(this.value))">
+  <span class="val-label" id="rr-val">1 : 1</span>
+  <div class="divider"></div>
+  <span class="ctrl-label">SL %</span>
+  <input type="number" id="sl-pct" value="1.5" step="0.1" min="0.1" max="10">
+  <div class="divider"></div>
+  <span class="ctrl-label">MAX HOLD (h)</span>
+  <input type="number" id="max-hold" value="48" step="8" min="8" max="240">
+  <div class="divider"></div>
+  <span class="ctrl-label">RISK $</span>
+  <input type="number" id="risk-amt" value="20" step="5" min="1">
+</div>
+
+<!-- ROW 3: Contrarian + run -->
+<div class="row">
+  <span class="ctrl-label">CONTRARIAN</span>
+  <button class="seg-btn" id="contra-btn" onclick="toggleContrarian()">OFF</button>
+  <span style="font-size:9px;color:var(--dim)">— inverts all signals</span>
+  <div class="divider"></div>
+  <button class="btn-run" onclick="runBacktest()">&#9654; Run Backtest</button>
+  <button class="btn-export" onclick="exportCSV()">Export CSV</button>
+</div>
+
+<!-- Filter row -->
+<div class="row">
+  <span class="ctrl-label">SHOW</span>
+  <button class="seg-btn active" id="f-all"   onclick="setFilter('ALL')">ALL</button>
+  <button class="seg-btn"        id="f-long"  onclick="setFilter('LONG')">LONG</button>
+  <button class="seg-btn"        id="f-short" onclick="setFilter('SHORT')">SHORT</button>
+  <button class="seg-btn"        id="f-win"   onclick="setFilter('WIN')">WIN</button>
+  <button class="seg-btn"        id="f-loss"  onclick="setFilter('LOSS')">LOSS</button>
+  <button class="seg-btn"        id="f-open"  onclick="setFilter('OPEN')">OPEN</button>
+</div>
+
+<!-- Contrarian banner -->
+<div class="contra-banner" id="contra-banner">
+  &#9650;&#9660; CONTRARIAN MODE ACTIVE —
+  funding extreme high &rarr; <b>LONG</b> &nbsp;|&nbsp;
+  funding extreme low &rarr; <b>SHORT</b>
+</div>
+
+<div id="status">Select a pair and click Run Backtest</div>
+
+<!-- Stats -->
+<div class="stats" id="stats-bar" style="display:none">
+  <div class="stat-box">
+    <div class="stat-val" id="s-trades" style="color:var(--blue)">—</div>
+    <div class="stat-lbl">SIGNALS</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-wins" style="color:var(--green)">—</div>
+    <div class="stat-lbl">WINS</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-losses" style="color:var(--red)">—</div>
+    <div class="stat-lbl">LOSSES</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-open" style="color:var(--gold)">—</div>
+    <div class="stat-lbl">OPEN/EXPIRED</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-wr">—</div>
+    <div class="stat-lbl">WIN RATE</div>
+    <div class="prog-bar"><div class="prog-fill" id="wr-bar"></div></div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-be" style="color:var(--muted)">—</div>
+    <div class="stat-lbl">BREAKEVEN</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-ev">—</div>
+    <div class="stat-lbl">EV / TRADE</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-pnl">—</div>
+    <div class="stat-lbl">TOTAL P&amp;L</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-bal">—</div>
+    <div class="stat-lbl">FINAL BAL</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-maxdd" style="color:var(--red)">—</div>
+    <div class="stat-lbl">MAX DD</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-val" id="s-range"
+      style="color:var(--dim);font-size:10px;letter-spacing:0">—</div>
+    <div class="stat-lbl">DATA RANGE</div>
+  </div>
+</div>
+
+<!-- Equity curve -->
+<div class="chart-wrap" id="chart-wrap" style="display:none">
+  <div class="chart-title" id="chart-title">EQUITY CURVE</div>
+  <svg id="equity-svg"></svg>
+</div>
+
+<!-- Monthly -->
+<div class="monthly-wrap" id="monthly-wrap" style="display:none">
+  <div class="monthly-title">MONTHLY P&amp;L</div>
+  <div class="monthly-grid" id="monthly-grid"></div>
+</div>
+
+<!-- Table -->
+<div class="tbl-wrap">
+<table>
+  <thead><tr>
+    <th>SIGNAL TIME (UTC)</th>
+    <th>PAIR</th>
+    <th>SIDE</th>
+    <th>FUNDING %</th>
+    <th>AVG FUNDING (20)</th>
+    <th>ENTRY (CLOSE)</th>
+    <th>SL</th>
+    <th>TP</th>
+    <th>RESULT</th>
+    <th>CANDLES HELD</th>
+    <th>P&amp;L ($)</th>
+    <th>BALANCE</th>
+  </tr></thead>
+  <tbody id="log-body">
+    <tr><td colspan="12" class="empty">Click "Run Backtest" to load data</td></tr>
+  </tbody>
+</table>
+</div>
+
+<script>
+var API            = "http://localhost:5000/api";
+var currentSymbol  = 'SOL-USD';
+var currentLabel   = 'SOL';
+var currentRR      = 1.0;
+var currentYears   = 4;
+var currentFilter  = 'ALL';
+var contrarianMode = false;
+var allTrades      = [];
+
+// In-browser cache for fetched data
+var _fundingCache = {};
+var _candleCache  = {};
+
+var PAIRS_ALL = [
+  {sym:'SOL-USD', lbl:'SOL'},
+  {sym:'ETH-USD', lbl:'ETH'},
+  {sym:'BTC-USD', lbl:'BTC'},
+  {sym:'XAU-USD', lbl:'XAU'},
+  {sym:'XRP-USD', lbl:'XRP'},
+  {sym:'BNB-USD', lbl:'BNB'},
+];
+
+// ── Selectors ─────────────────────────────────────────────────
+function selectPair(sym, lbl) {
+  currentSymbol = sym; currentLabel = lbl;
+  document.querySelectorAll('#pair-btns .seg-btn').forEach(function(b){
+    b.classList.toggle('active', b.textContent.trim() === lbl);
+  });
+}
+
+function selectYears(y) {
+  currentYears = y;
+  document.querySelectorAll('#year-btns .seg-btn').forEach(function(b){
+    b.classList.toggle('active', b.textContent.trim() === y + 'Y');
+  });
+}
+
+function setRR(v) {
+  currentRR = v;
+  document.getElementById('rr-val').textContent =
+    '1 : ' + (Number.isInteger(v) ? v : v.toFixed(1));
+}
+
+function toggleContrarian() {
+  contrarianMode = !contrarianMode;
+  var btn = document.getElementById('contra-btn');
+  btn.textContent = contrarianMode ? 'ON' : 'OFF';
+  btn.classList.toggle('active-red', contrarianMode);
+  document.getElementById('contra-banner').style.display =
+    contrarianMode ? 'block' : 'none';
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  ['ALL','LONG','SHORT','WIN','LOSS','OPEN'].forEach(function(x){
+    document.getElementById('f-' + x.toLowerCase())
+      .classList.toggle('active', x === f);
+  });
+  renderTable();
+}
+
+// ── Fetch helpers ─────────────────────────────────────────────
+function fetchFunding(sym, years) {
+  var key = sym + '_' + years;
+  if (_fundingCache[key]) return Promise.resolve(_fundingCache[key]);
+  return fetch(API + '/funding/history?symbol=' + sym + '&years=' + years)
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d.error) throw new Error('Funding: ' + d.error);
+      _fundingCache[key] = d.history || [];
+      return _fundingCache[key];
+    });
+}
+
+function fetchCandles(sym) {
+  if (_candleCache[sym]) return Promise.resolve(_candleCache[sym]);
+  // Always fetch 1h candles — 2Y lookback set in server
+  return fetch(API + '/candles?symbol=' + sym + '&interval=1h')
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (d.error) throw new Error('Candles: ' + d.error);
+      var candles = d.candles || [];
+      // Build timestamp index for fast lookup
+      var index = {};
+      candles.forEach(function(c, i){ index[c.time] = i; });
+      var result = {candles: candles, index: index};
+      _candleCache[sym] = result;
+      return result;
+    });
+}
+
+// ── Run backtest ──────────────────────────────────────────────
+function runBacktest() {
+  var st = document.getElementById('status');
+  st.innerHTML = '<span class="spin"></span>Loading candles + funding history...';
+  document.getElementById('stats-bar').style.display    = 'none';
+  document.getElementById('chart-wrap').style.display   = 'none';
+  document.getElementById('monthly-wrap').style.display = 'none';
+
+  var shortThresh = parseFloat(document.getElementById('short-thresh').value);
+  var longThresh  = parseFloat(document.getElementById('long-thresh').value);
+  var slPct       = parseFloat(document.getElementById('sl-pct').value) / 100;
+  var riskAmt     = parseFloat(document.getElementById('risk-amt').value);
+  var maxHold     = parseInt(document.getElementById('max-hold').value);
+
+  var pairs = currentSymbol === 'ALL' ? PAIRS_ALL
+            : [{sym: currentSymbol, lbl: currentLabel}];
+
+  var promises = pairs.map(function(p) {
+    return Promise.all([
+      fetchFunding(p.sym, currentYears),
+      fetchCandles(p.sym)
+    ]).then(function(results) {
+      return {
+        pair:    p,
+        funding: results[0],
+        candles: results[1],
+      };
+    });
+  });
+
+  Promise.all(promises).then(function(loaded) {
+    st.innerHTML = '<span class="spin"></span>Simulating trades...';
+
+    var combined = [];
+    loaded.forEach(function(r) {
+      var trades = computeTrades(
+        r.funding, r.candles, r.pair.sym, r.pair.lbl,
+        shortThresh, longThresh, slPct, riskAmt, maxHold
+      );
+      combined = combined.concat(trades);
+    });
+
+    combined.sort(function(a,b){ return a.time - b.time; });
+    allTrades = simulateEquity(combined, riskAmt);
+
+    var totalF = loaded.reduce(function(s,r){ return s + r.funding.length; }, 0);
+    var totalC = loaded.reduce(function(s,r){ return s + r.candles.candles.length; }, 0);
+    var mode   = contrarianMode ? ' [CONTRARIAN]' : '';
+    st.textContent = 'Done — ' + totalF + ' funding settlements + ' +
+      totalC + ' candles loaded — ' + allTrades.length + ' signals' + mode;
+
+    document.getElementById('stats-bar').style.display    = 'flex';
+    document.getElementById('chart-wrap').style.display   = 'block';
+    document.getElementById('monthly-wrap').style.display = 'block';
+    updateStats();
+    renderChart();
+    renderMonthly();
+    renderTable();
+  }).catch(function(e){
+    st.innerHTML = '<span style="color:var(--red)">Error: ' + e.message +
+      ' — is server.py running?</span>';
+  });
+}
+
+// ── Core simulation — uses real candles ───────────────────────
+function computeTrades(funding, candleData, sym, label,
+                       shortThresh, longThresh, slPct, riskAmt, maxHold) {
+  var candles = candleData.candles;
+  var index   = candleData.index;
+  var trades  = [];
+  var AVG_WIN = 20;
+
+  for (var i = AVG_WIN; i < funding.length; i++) {
+    var f    = funding[i];
+    var rate = f.rate;
+
+    // Rolling avg funding
+    var window  = funding.slice(i - AVG_WIN, i);
+    var avgRate = window.reduce(function(s,x){ return s + x.rate; }, 0) / AVG_WIN;
+
+    // Determine signal direction
+    var normalSide = null;
+    if (rate >= shortThresh)      normalSide = 'SHORT';
+    else if (rate <= longThresh)  normalSide = 'LONG';
+    if (!normalSide) continue;
+
+    // Apply contrarian
+    var side = contrarianMode
+      ? (normalSide === 'SHORT' ? 'LONG' : 'SHORT')
+      : normalSide;
+
+    // Find entry candle — funding time maps to 1h candle open time
+    var fundingMs = f.time;
+    var candleIdx = index[fundingMs];
+
+    // If exact match not found, search nearby (±1 candle = ±1h)
+    if (candleIdx === undefined) {
+      var nearMs = [fundingMs - 3600000, fundingMs + 3600000];
+      for (var ni = 0; ni < nearMs.length; ni++) {
+        if (index[nearMs[ni]] !== undefined) {
+          candleIdx = index[nearMs[ni]];
+          break;
+        }
+      }
+    }
+    if (candleIdx === undefined) continue;  // no candle data for this time
+
+    var entryCandle = candles[candleIdx];
+    var entryPrice  = entryCandle.close;  // enter at close of signal candle
+
+    // SL and TP
+    var slDist  = entryPrice * slPct;
+    var tpDist  = slDist * currentRR;
+    var sl      = side === 'LONG' ? entryPrice - slDist : entryPrice + slDist;
+    var tp      = side === 'LONG' ? entryPrice + tpDist : entryPrice - tpDist;
+
+    // Walk forward through candles to find SL/TP hit
+    var result     = 'OPEN';
+    var candlesHeld = 0;
+    var maxIdx     = Math.min(candleIdx + maxHold, candles.length - 1);
+
+    for (var ci = candleIdx + 1; ci <= maxIdx; ci++) {
+      var c = candles[ci];
+      candlesHeld++;
+      if (side === 'LONG') {
+        // Check SL first (conservative — assume worst case within candle)
+        if (c.low  <= sl) { result = 'LOSS'; break; }
+        if (c.high >= tp) { result = 'WIN';  break; }
+      } else {
+        if (c.high >= sl) { result = 'LOSS'; break; }
+        if (c.low  <= tp) { result = 'WIN';  break; }
+      }
+    }
+
+    var pnl = result === 'WIN'  ?  riskAmt * currentRR
+            : result === 'LOSS' ? -riskAmt : 0;
+
+    var d      = new Date(fundingMs);
+    var monKey = d.getUTCFullYear() + '-' +
+                 String(d.getUTCMonth() + 1).padStart(2, '0');
+
+    trades.push({
+      time:        fundingMs,
+      dateStr:     d.toISOString().slice(0, 16).replace('T', ' '),
+      monKey:      monKey,
+      label:       label,
+      side:        side,
+      normalSide:  normalSide,
+      rate:        rate,
+      avgRate:     avgRate,
+      entry:       entryPrice,
+      sl:          sl,
+      tp:          tp,
+      result:      result,
+      candlesHeld: candlesHeld,
+      pnl:         pnl,
+      balance:     0,
+      drawdown:    0,
+    });
+  }
+  return trades;
+}
+
+function simulateEquity(trades, riskAmt) {
+  var balance = 1000;
+  var peak    = 1000;
+  trades.forEach(function(t) {
+    if (t.result !== 'OPEN') balance += t.pnl;
+    t.balance  = Math.round(balance * 100) / 100;
+    if (balance > peak) peak = balance;
+    t.drawdown = Math.round((peak - balance) / peak * 10000) / 100;
+  });
+  return trades;
+}
+
+// ── Stats ─────────────────────────────────────────────────────
+function updateStats() {
+  var closed   = allTrades.filter(function(t){ return t.result !== 'OPEN'; });
+  var wins     = closed.filter(function(t){ return t.result === 'WIN'; });
+  var opens    = allTrades.filter(function(t){ return t.result === 'OPEN'; });
+  var wr       = closed.length ? wins.length / closed.length * 100 : 0;
+  var be       = 1 / (1 + currentRR) * 100;
+  var ev       = (wr/100 * currentRR) - ((1 - wr/100) * 1);
+  var totalPnl = closed.reduce(function(s,t){ return s + t.pnl; }, 0);
+  var finalBal = allTrades.length ? allTrades[allTrades.length-1].balance : 1000;
+  var maxDD    = allTrades.length
+    ? Math.max.apply(null, allTrades.map(function(t){ return t.drawdown; })) : 0;
+
+  if (allTrades.length) {
+    var first = new Date(allTrades[0].time);
+    var last  = new Date(allTrades[allTrades.length-1].time);
+    document.getElementById('s-range').textContent =
+      first.toISOString().slice(0,10) + ' → ' + last.toISOString().slice(0,10);
+  }
+
+  document.getElementById('s-trades').textContent  = allTrades.length;
+  document.getElementById('s-wins').textContent    = wins.length;
+  document.getElementById('s-losses').textContent  = closed.length - wins.length;
+  document.getElementById('s-open').textContent    = opens.length;
+  document.getElementById('s-be').textContent      = be.toFixed(1) + '%';
+
+  var wrEl  = document.getElementById('s-wr');
+  wrEl.textContent = wr.toFixed(1) + '%';
+  var above = wr - be;
+  wrEl.style.color = above > 8 ? 'var(--green)' : above > 0 ? 'var(--gold)' : 'var(--red)';
+  var bar = document.getElementById('wr-bar');
+  bar.style.width      = Math.min(100, wr) + '%';
+  bar.style.background = wrEl.style.color;
+
+  var evEl  = document.getElementById('s-ev');
+  evEl.textContent = (ev >= 0 ? '+' : '') + ev.toFixed(3) + 'R';
+  evEl.style.color = ev > 0 ? 'var(--green)' : 'var(--red)';
+
+  var pnlEl = document.getElementById('s-pnl');
+  pnlEl.textContent = (totalPnl >= 0 ? '+$' : '-$') + Math.abs(totalPnl).toFixed(2);
+  pnlEl.style.color = totalPnl >= 0 ? 'var(--green)' : 'var(--red)';
+
+  var balEl = document.getElementById('s-bal');
+  balEl.textContent = '$' + finalBal.toFixed(2);
+  balEl.style.color = finalBal >= 1000 ? 'var(--green)' : 'var(--red)';
+
+  document.getElementById('s-maxdd').textContent = maxDD.toFixed(1) + '%';
+
+  document.getElementById('chart-title').textContent =
+    'EQUITY CURVE — $1,000 start' +
+    (contrarianMode ? '  [CONTRARIAN]' : '') +
+    '  |  1:' + (Number.isInteger(currentRR) ? currentRR : currentRR.toFixed(1)) + ' R:R';
+}
+
+// ── Chart ─────────────────────────────────────────────────────
+function renderChart() {
+  var svg = document.getElementById('equity-svg');
+  var W   = svg.clientWidth || 800;
+  var H   = 130; var pad = 12;
+  if (!allTrades.length) return;
+  var bals  = [1000].concat(allTrades.map(function(t){ return t.balance; }));
+  var minB  = Math.min.apply(null, bals);
+  var maxB  = Math.max.apply(null, bals);
+  var range = maxB - minB || 1;
+  var pts   = bals.map(function(b, i) {
+    var x = pad + (i / (bals.length - 1)) * (W - pad*2);
+    var y = pad + (1 - (b - minB) / range) * (H - pad*2);
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  }).join(' ');
+  var zeroY   = pad + (1 - (1000 - minB) / range) * (H - pad*2);
+  var finalBal= bals[bals.length-1];
+  var lineClr = finalBal >= 1000 ? 'var(--green)' : 'var(--red)';
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML =
+    '<line x1="' + pad + '" y1="' + zeroY.toFixed(1) +
+          '" x2="' + (W-pad) + '" y2="' + zeroY.toFixed(1) +
+          '" stroke="rgba(216,232,245,0.08)" stroke-width="1" stroke-dasharray="4,4"/>' +
+    '<polyline points="' + pts + '" fill="none" stroke="' + lineClr +
+          '" stroke-width="1.5" opacity="0.9"/>';
+}
+
+// ── Monthly ───────────────────────────────────────────────────
+function renderMonthly() {
+  var byMonth = {};
+  allTrades.forEach(function(t) {
+    if (t.result === 'OPEN') return;
+    if (!byMonth[t.monKey]) byMonth[t.monKey] = {pnl:0, trades:0, wins:0};
+    byMonth[t.monKey].pnl    += t.pnl;
+    byMonth[t.monKey].trades += 1;
+    if (t.result === 'WIN') byMonth[t.monKey].wins++;
+  });
+  var months = Object.keys(byMonth).sort();
+  var profitable = months.filter(function(m){ return byMonth[m].pnl > 0; }).length;
+  var html = '';
+  months.forEach(function(m) {
+    var d   = byMonth[m];
+    var clr = d.pnl >= 0 ? 'var(--green)' : 'var(--red)';
+    var wr  = d.trades ? Math.round(d.wins / d.trades * 100) : 0;
+    html += '<div class="month-cell">' +
+      '<div class="month-name">' + m + '</div>' +
+      '<div class="month-pnl" style="color:' + clr + '">' +
+        (d.pnl >= 0 ? '+$' : '-$') + Math.abs(d.pnl).toFixed(2) + '</div>' +
+      '<div class="month-trades">' + d.trades + ' trades &middot; ' + wr + '% WR</div>' +
+      '</div>';
+  });
+  html += '<div class="month-cell" style="border-color:rgba(56,165,248,0.3)">' +
+    '<div class="month-name" style="color:var(--blue)">SUMMARY</div>' +
+    '<div class="month-pnl" style="color:var(--blue)">' +
+      profitable + '/' + months.length + '</div>' +
+    '<div class="month-trades">profitable months</div></div>';
+  document.getElementById('monthly-grid').innerHTML = html ||
+    '<div style="color:var(--dim);font-size:10px">No closed trades yet</div>';
+}
+
+// ── Table ─────────────────────────────────────────────────────
+function renderTable() {
+  var f = allTrades.filter(function(t) {
+    if (currentFilter === 'LONG'  && t.side   !== 'LONG')  return false;
+    if (currentFilter === 'SHORT' && t.side   !== 'SHORT') return false;
+    if (currentFilter === 'WIN'   && t.result !== 'WIN')   return false;
+    if (currentFilter === 'LOSS'  && t.result !== 'LOSS')  return false;
+    if (currentFilter === 'OPEN'  && t.result !== 'OPEN')  return false;
+    return true;
+  });
+  var tb      = document.getElementById('log-body');
+  var display = f.slice().reverse().slice(0, 500);
+  if (!display.length) {
+    tb.innerHTML = '<tr><td colspan="12" class="empty">No trades match filter</td></tr>';
+    return;
+  }
+  var rows = '';
+  display.forEach(function(t) {
+    var sideTag = t.side === 'LONG'
+      ? '<span class="tag tag-long">LONG</span>'
+      : '<span class="tag tag-short">SHORT</span>';
+    var resTag  = t.result === 'WIN'
+      ? '<span class="tag tag-win">WIN</span>'
+      : t.result === 'LOSS'
+      ? '<span class="tag tag-loss">LOSS</span>'
+      : '<span class="tag tag-open">OPEN</span>';
+    var rateClr = t.rate >= 0.10  ? 'var(--red)'
+                : t.rate <= -0.05 ? 'var(--green)' : 'var(--dim)';
+    var pnlClr  = t.pnl > 0 ? 'var(--green)' : t.pnl < 0 ? 'var(--red)' : 'var(--dim)';
+    var balClr  = t.balance >= 1000 ? 'var(--green)' : 'var(--red)';
+    var chClr   = t.candlesHeld <= 6  ? 'var(--green)'
+                : t.candlesHeld <= 24 ? 'var(--gold)' : 'var(--dim)';
+
+    rows += '<tr>' +
+      '<td style="color:var(--dim)">' + t.dateStr + ' UTC</td>' +
+      '<td style="font-weight:700;color:var(--blue)">' + t.label + '</td>' +
+      '<td>' + sideTag + '</td>' +
+      '<td style="color:' + rateClr + ';font-weight:700">' +
+        (t.rate >= 0 ? '+' : '') + t.rate.toFixed(4) + '%</td>' +
+      '<td style="color:var(--dim)">' +
+        (t.avgRate >= 0 ? '+' : '') + t.avgRate.toFixed(4) + '%</td>' +
+      '<td>$' + t.entry.toFixed(4) + '</td>' +
+      '<td style="color:var(--red)">'   + t.sl.toFixed(4) + '</td>' +
+      '<td style="color:var(--green)">' + t.tp.toFixed(4) + '</td>' +
+      '<td>' + resTag + '</td>' +
+      '<td style="color:' + chClr + '">' + t.candlesHeld + 'h</td>' +
+      '<td style="color:' + pnlClr + ';font-weight:700">' +
+        (t.pnl > 0 ? '+$' : t.pnl < 0 ? '-$' : '$') +
+        Math.abs(t.pnl).toFixed(2) + '</td>' +
+      '<td style="color:' + balClr + '">$' + t.balance.toFixed(2) + '</td>' +
+      '</tr>';
+  });
+  if (f.length > 500) {
+    rows += '<tr><td colspan="12" class="empty" style="color:var(--gold)">' +
+      'Showing 500 of ' + f.length + ' — export CSV for full dataset</td></tr>';
+  }
+  tb.innerHTML = rows;
+}
+
+// ── Export ────────────────────────────────────────────────────
+function exportCSV() {
+  if (!allTrades.length) return;
+  var hdr = ['DateTime_UTC','Pair','Side','Contrarian','Funding_Rate_Pct',
+             'Avg_Rate_20','Entry_Price','SL','TP','Result',
+             'Candles_Held','PnL_USD','Balance_USD'];
+  var lines = [hdr.join(',')];
+  allTrades.forEach(function(t) {
+    lines.push([
+      t.dateStr, t.label, t.side,
+      contrarianMode ? 'YES' : 'NO',
+      t.rate.toFixed(6), t.avgRate.toFixed(6),
+      t.entry.toFixed(6), t.sl.toFixed(6), t.tp.toFixed(6),
+      t.result, t.candlesHeld,
+      t.pnl.toFixed(2), t.balance.toFixed(2)
+    ].join(','));
+  });
+  var blob = new Blob([lines.join('\n')], {type:'text/csv'});
+  var a    = document.createElement('a');
+  a.href   = URL.createObjectURL(blob);
+  var suffix = contrarianMode ? '_CONTRA' : '';
+  a.download = currentLabel + '_funding' + suffix + '_candle_backtest.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
